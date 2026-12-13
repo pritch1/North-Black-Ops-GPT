@@ -1,0 +1,20 @@
+NØRTH-BLACK-OPS HUNTING INTELLIGENCE DESIGN LAB — TEST REPORT
+Date: 13 December 2026
+
+Reported result: PASS — 8 checks
+- Prototype renders at 1440px desktop width.
+- All three theme choices switch and render.
+- Opportunity cards, map tags and timeline entries focus the correct event.
+- Event filters, intelligence tabs, score explainer and map layer filters work.
+- Fleet alert can be acknowledged and alerts armed/muted.
+- Hunting / Tracking / PULSE navigation responds.
+- All three themes render at 390px mobile width without horizontal page overflow.
+- Zero browser page errors or console errors.
+
+Limitations recorded by the supplied report:
+- Activity counts, scores, timestamps, pilot counts and map geometry are synthetic demo content.
+- SVG map is schematic, not verified solar-system coordinates or stargate edges.
+- Design lab does not connect to ESI or zKillboard and does not update the v1.1.2 production website.
+- Live public-data ingestion and alert delivery require separate collector integration and API verification.
+
+Verification note: the archive supplied for this publication does not include the referenced index.html, so these reported tests have not been independently rerun from this repository.
