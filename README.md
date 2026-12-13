@@ -2,7 +2,7 @@
 
 ## Repository status
 
-This repository currently publishes the **v1.2.0 Hunting Intelligence design/research specification**. It is not the production application release.
+This repository now contains the **v1.1.2 single-file application entry point** (`index.html`) plus the **v1.2.0 Hunting Intelligence design/research specification**. The app is the supplied v1.1.2 source; v1.2.0 research features are not yet integrated as live functionality.
 
 The v1.2.0 bundle supplied for publication describes an interactive prototype with three visual directions (AEGIS, ABYSS and FIELD OPS), hunting opportunity scoring, suspected camps, small-gang timelines and fleet-fight alerts.
 
@@ -12,8 +12,8 @@ The v1.2.0 bundle supplied for publication describes an interactive prototype wi
 - Its map is schematic, not a verified EVE stargate map.
 - The design lab does not connect to CCP ESI or zKillboard.
 - It does not update or replace the v1.1.2 production website.
-- The supplied archive references an `index.html` entry point, but that file is absent from the archive. The archive contains a separate `NORTH-BLACK-OPS-index-v1.1.2.html` file.
-- The current GitHub publication therefore records the research/specification and test notes; it must not be treated as a complete runnable release.
+- The supplied archive contains the v1.1.2 single-file application as `NORTH-BLACK-OPS-index-v1.1.2.html`; it is now published as the repository-root `index.html`.
+- The design-lab preview images and original ZIP bundle have not been separately committed. The root app is the supplied v1.1.2 HTML; no new ESI integration is claimed.
 
 ## Published documentation
 
