@@ -17,6 +17,8 @@
 - GET /api/v1/health
 - GET /api/v1/summary — collector status, counts, recent killmails
 - GET /api/v1/esi — latest system-wide ESI snapshot
+- GET /api/v1/history — up to 168 hourly samples (top 150 systems per activity metric per hour)
+- Server status and sovereignty are sampled alongside ESI; server status is exposed in the collector summary.
 - GET /api/v1/intelligence — suspected camps, inferred organisation trails, forming/active fight clusters
 - GET/POST /api/v1/reports — private reports, requires Authorization: Bearer <INTEL_REPORT_TOKEN>
 
