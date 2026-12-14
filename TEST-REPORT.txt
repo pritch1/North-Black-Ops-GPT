@@ -1,20 +1,32 @@
-NØRTH-BLACK-OPS HUNTING INTELLIGENCE DESIGN LAB — TEST REPORT
+NØRTH-BLACK-OPS AEGIS v1.3.0 — BROWSER TEST REPORT
 Date: 13 December 2026
 
-Reported result: PASS — 8 checks
-- Prototype renders at 1440px desktop width.
-- All three theme choices switch and render.
-- Opportunity cards, map tags and timeline entries focus the correct event.
-- Event filters, intelligence tabs, score explainer and map layer filters work.
-- Fleet alert can be acknowledged and alerts armed/muted.
-- Hunting / Tracking / PULSE navigation responds.
-- All three themes render at 390px mobile width without horizontal page overflow.
-- Zero browser page errors or console errors.
+PASS — 15 checks
+1. AEGIS application renders in headless Chromium at 1440px desktop width.
+2. AEGIS top navigation renders all four command areas.
+3. Alert strip, intelligence queue and operational timeline render.
+4. Top navigation switches the existing PULSE operations panel correctly.
+5. No browser page errors during the desktop smoke test.
+6. 390px mobile viewport has no horizontal page overflow.
+7. Hunt candidates are ranked and scores are bounded to 0–100.
+8. Selected-origin jump-range eligibility is represented separately from opportunity score.
+9. ESI system aggregates generate suspected-camp/activity signals using the documented thresholds.
+10. Small-gang cluster detection identifies 2+ killmails and 3–15 distinct attackers.
+11. Organisation-associated gang tracking follows observed systems and reports the last-seen system.
+12. Fleet-fight classifier identifies an active engagement at 8+ killmails, 20+ pilots and 2+ sides.
+13. Map-overlay drawing executes against the test fixture without a browser error.
+14. Queue and timeline cards populate and focus the corresponding system in the fixture.
+15. Both application scripts pass Node.js syntax checks.
 
-Limitations recorded by the supplied report:
-- Activity counts, scores, timestamps, pilot counts and map geometry are synthetic demo content.
-- SVG map is schematic, not verified solar-system coordinates or stargate edges.
-- Design lab does not connect to ESI or zKillboard and does not update the v1.1.2 production website.
-- Live public-data ingestion and alert delivery require separate collector integration and API verification.
+TEST METHOD
+- Chromium browser smoke tests at desktop and mobile sizes.
+- Deterministic in-memory test fixture for ESI aggregates and public killmail clusters.
+- JavaScript syntax validation with node --check.
 
-Verification note: the archive supplied for this publication does not include the referenced index.html, so these reported tests have not been independently rerun from this repository.
+LIMITATIONS
+- The fixture is synthetic test input only; no synthetic activity is shipped as live application data.
+- Live CCP ESI, zKillboard R2Z2 CORS access and browser notification permission were not independently validated in this sandbox.
+- ESI activity is hourly and system-level; camps are suspected system signals, not gate-confirmed reports.
+- Small-gang tracks are organisation-associated killmail trails, not continuous character-location tracking.
+- Fleet-fight and hunting classifications are heuristics, not official CCP telemetry.
+- This release has no server-side collector or shared intelligence database.
