@@ -704,6 +704,34 @@ body.timeline-open .ops-dock{display:none!important}
  .aegis-timeline.is-expanded{height:min(34dvh,250px)}
 }
 
+
+/* AEGIS 1.8 — tab management and map decluttering */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-width:0}
+.brand-block{flex:0 0 auto}
+.aegis-nav{display:flex;flex:1 1 330px;min-width:0;max-width:100%;align-items:center;justify-content:flex-start;gap:4px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
+.aegis-nav::-webkit-scrollbar{display:none}
+.aegis-nav button{position:relative;flex:0 0 auto;min-width:68px;padding:0 12px;white-space:nowrap;cursor:grab;touch-action:pan-y}
+.aegis-nav button:active{cursor:grabbing}
+.aegis-nav button.tab-dragging{opacity:.42;outline:1px dashed #8cc9f4;outline-offset:2px}
+.top-meta{display:flex;flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px}
+.map-top-hud{display:none!important}
+@media(max-width:980px) and (min-width:761px){
+ .topbar{gap:6px 10px}
+ .brand-block{flex:0 0 auto}
+ .aegis-nav{order:3;flex:1 1 100%;width:100%;padding:2px 0 3px}
+ .top-meta{margin-left:auto}
+}
+@media(max-width:760px){
+ .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px}
+ .brand-block{order:1;flex:1 1 auto;min-width:0}
+ .top-meta{order:2;flex:0 1 auto;max-width:55%;margin-left:auto;flex-wrap:nowrap;overflow-x:auto}
+ .aegis-nav{order:3;display:flex;flex:1 1 100%;width:100%;min-width:0;max-width:100%;justify-content:flex-start;gap:4px;padding:3px 0 2px;overflow-x:auto}
+ .aegis-nav button{flex:0 0 auto;min-width:64px;height:30px;padding:0 10px;font-size:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .aegis-nav button{transition:background .12s,border-color .12s,color .12s,opacity .12s}
+}
+
 </style>
 </head>
 <body>
@@ -784,11 +812,6 @@ body.timeline-open .ops-dock{display:none!important}
         </div>
         <div class="map-tools-bar" role="toolbar" aria-label="Operations tools">
           <button data-open-ops="route">ROUTE</button><button data-open-ops="fleet">FLEET</button><button data-open-ops="timers">TIMERS</button><button data-open-ops="intel">INTEL</button><button data-open-ops="kills">KILLS</button>
-        </div>
-        <div class="map-top-hud">
-          <div class="hud-chip"><span class="hud-label">SYSTEMS</span><strong id="systemCount">—</strong></div>
-          <div class="hud-chip"><span class="hud-label">STARGATES</span><strong id="gateCount">—</strong></div>
-          <div class="hud-chip"><span class="hud-label">REGIONS</span><strong id="regionCount">—</strong></div>
         </div>
         <div class="map-controls">
           <button id="zoomIn" class="map-control" aria-label="Zoom in" title="Zoom in">+</button>
@@ -1467,7 +1490,7 @@ body.timeline-open .ops-dock{display:none!important}
       calculateBounds();
       state.byName=new Map(state.systems.map(s=>[s.name.toLocaleLowerCase(),s]));
       state.mapReady=true;
-      $('systemCount').textContent=state.systems.length.toLocaleString();$('gateCount').textContent=state.gates.length.toLocaleString();$('regionCount').textContent=state.regions.size.toLocaleString();
+      // Map statistics HUD intentionally removed: map canvas is reserved for navigation and tactical information.
       $('sdeRelease').textContent=`CCP SDE ${String(release).slice(0,24)}`;
       if(data.approxProjectionCount)console.warn(`[NBO] ${data.approxProjectionCount} systems use a true-space fallback for the 2D schematic because CCP did not supply position2D.`);
       const options=document.createDocumentFragment();
@@ -2073,7 +2096,23 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
   function render(){renderQueue();renderTimeline();renderAlert();}const alertBar=$('aegisAlertBar');alertBar?.addEventListener('click',e=>{if(e.target.closest('#aegisArmAlerts'))return;if(alertBar.classList.contains('is-active')||alertBar.classList.contains('is-forming'))setAegisMode('fleet');});
   document.querySelectorAll('[data-aegis-queue]').forEach(b=>b.addEventListener('click',()=>{queueTab=b.dataset.aegisQueue;document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x===b));renderQueue();}));
   document.querySelectorAll('[data-aegis-filter]').forEach(b=>b.addEventListener('click',()=>{timelineFilter=b.dataset.aegisFilter;document.querySelectorAll('[data-aegis-filter]').forEach(x=>x.classList.toggle('active',x===b));renderTimeline();}));
-  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet','aegis-mode-intel');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.expandOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else if(mode==='intel'){window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('intel');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));const inspector=document.querySelector('.dock-system-inspector'),layout=$('mapLayout');if(inspector&&layout){layout.append(inspector);const close=document.createElement('button');close.type='button';close.className='inspector-close';close.textContent='×';close.setAttribute('aria-label','Close selected system details');inspector.querySelector('.panel-heading')?.append(close);close.addEventListener('click',()=>document.body.classList.remove('selected-inspector-open'));}setAegisMode('hunt');
+  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet','aegis-mode-intel');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.expandOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else if(mode==='intel'){window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('intel');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));
+  // Reorder command tabs by dragging; order persists on this device.
+  const commandNav=document.querySelector('.aegis-nav');
+  if(commandNav){
+    const navButtons=()=>Array.from(commandNav.querySelectorAll('[data-aegis-nav]'));
+    const saveNavOrder=()=>{try{localStorage.setItem('nbo.commandTabOrder',navButtons().map(b=>b.dataset.aegisNav).join(','));}catch(e){}};
+    try{const saved=(localStorage.getItem('nbo.commandTabOrder')||'').split(',').filter(Boolean);saved.forEach(key=>{const b=commandNav.querySelector('[data-aegis-nav="'+key+'"]');if(b)commandNav.append(b);});}catch(e){}
+    let dragState=null,suppressNavClick=false;
+    commandNav.querySelectorAll('[data-aegis-nav]').forEach(b=>{b.setAttribute('aria-roledescription','movable tab');b.title='Drag to reorder · Alt + arrow keys also move tabs';});
+    commandNav.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-aegis-nav]');if(!b||e.button!==0)return;dragState={button:b,startX:e.clientX,startY:e.clientY,moved:false};});
+    commandNav.addEventListener('pointermove',e=>{if(!dragState)return;const dx=e.clientX-dragState.startX,dy=e.clientY-dragState.startY;if(Math.abs(dx)>8||Math.abs(dy)>12){dragState.moved=true;dragState.button.classList.add('tab-dragging');}});
+    commandNav.addEventListener('pointerup',e=>{if(!dragState)return;const d=dragState;dragState=null;d.button.classList.remove('tab-dragging');if(!d.moved)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-aegis-nav]');if(target&&target!==d.button){const r=target.getBoundingClientRect();commandNav.insertBefore(d.button,e.clientX>r.left+r.width/2?target.nextSibling:target);saveNavOrder();}suppressNavClick=true;setTimeout(()=>{suppressNavClick=false;},0);});
+    commandNav.addEventListener('pointercancel',()=>{if(dragState?.button)dragState.button.classList.remove('tab-dragging');dragState=null;});
+    commandNav.addEventListener('click',e=>{if(suppressNavClick){e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+    commandNav.addEventListener('keydown',e=>{if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;const b=e.target.closest('[data-aegis-nav]');if(!b)return;e.preventDefault();const all=navButtons(),i=all.indexOf(b),next=all[i+(e.key==='ArrowRight'?1:-1)];if(!next)return;if(e.key==='ArrowRight')commandNav.insertBefore(next,b);else commandNav.insertBefore(b,next);saveNavOrder();b.focus();});
+  }
+const inspector=document.querySelector('.dock-system-inspector'),layout=$('mapLayout');if(inspector&&layout){layout.append(inspector);const close=document.createElement('button');close.type='button';close.className='inspector-close';close.textContent='×';close.setAttribute('aria-label','Close selected system details');inspector.querySelector('.panel-heading')?.append(close);close.addEventListener('click',()=>document.body.classList.remove('selected-inspector-open'));}setAegisMode('hunt');
   $('aegisArmAlerts')?.addEventListener('click',async()=>{if(window.NBO_OPS&&!window.NBO_OPS.opsData.zkillTimer)await window.NBO_OPS.startZkillFeed();if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();armed=true;const desktop=('Notification'in window&&Notification.permission==='granted');$('aegisAlertState').textContent=window.NBO_OPS?.opsData.zkillTimer?(desktop?'FEED LIVE · DESKTOP ARMED':'FEED LIVE · IN-APP ONLY'):'FEED UNAVAILABLE';$('aegisArmAlerts').textContent='ALERTS ARMED';render();});
   const oldRefresh=window.NBO_OPS?.refreshIntel;if(oldRefresh)window.NBO_OPS.refreshIntel=async(...args)=>{const r=await oldRefresh(...args);render();return r;};
   const oldPulse=window.NBO_OPS?.renderPulse;if(oldPulse)window.NBO_OPS.renderPulse=(...args)=>{const r=oldPulse(...args);render();return r;};
