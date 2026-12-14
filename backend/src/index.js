@@ -38,14 +38,29 @@ async function collectEsi(env){
 }
 function primaryOrg(attackers){const m=new Map();for(const a of attackers){const id=Number(a.alliance_id||a.corporation_id||0);if(id)m.set(id,(m.get(id)||0)+1);}return [...m.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;}
 async function buildIntelligence(db){
-  const since=new Date(Date.now()-60*60000).toISOString(),rows=await db.prepare("SELECT killmail_id,killmail_time,solar_system_id,total_value,attackers_json,victim_character_id FROM killmails WHERE killmail_time>=? ORDER BY killmail_time DESC LIMIT 1500").bind(since).all();
-  const systems=new Map(),orgs=new Map();
-  for(const r of rows.results||[]){const id=Number(r.solar_system_id),at=Date.parse(r.killmail_time),attackers=JSON.parse(r.attackers_json||"[]");let g=systems.get(id);if(!g){g={systemId:id,kills:0,isk:0,attackers:new Set(),repeat:new Map(),pilots:new Set(),sides:new Set(),lastSeen:at,recent5:0,older5:0};systems.set(id,g);}g.kills++;g.isk+=Number(r.total_value)||0;g.lastSeen=Math.max(g.lastSeen,at);if(Date.now()-at<=300000)g.recent5++;else g.older5++;if(r.victim_character_id)g.pilots.add(Number(r.victim_character_id));for(const a of attackers){const cid=Number(a.character_id||0);if(cid){g.attackers.add(cid);g.repeat.set(cid,(g.repeat.get(cid)||0)+1);g.pilots.add(cid);}const side=Number(a.alliance_id||a.corporation_id||a.faction_id||0);if(side)g.sides.add(side);}const org=primaryOrg(attackers);if(org){let o=orgs.get(org);if(!o){o={orgId:org,kills:0,attackers:new Set(),systems:new Map(),lastSeen:at};orgs.set(org,o);}o.kills++;o.lastSeen=Math.max(o.lastSeen,at);for(const a of attackers)if(a.character_id)o.attackers.add(Number(a.character_id));const sight=o.systems.get(id)||{systemId:id,kills:0,lastSeen:at};sight.kills++;sight.lastSeen=Math.max(sight.lastSeen,at);o.systems.set(id,sight);}}
+  const since=new Date(Date.now()-24*60*60000).toISOString();
+  const rows=await db.prepare("SELECT killmail_id,killmail_time,solar_system_id,total_value,attackers_json,victim_character_id FROM killmails WHERE killmail_time>=? ORDER BY killmail_time DESC LIMIT 5000").bind(since).all();
+  const systems=new Map(),orgs=new Map(),now=Date.now();
+  for(const r of rows.results||[]){
+    const id=Number(r.solar_system_id),at=Date.parse(r.killmail_time),age=now-at,attackers=JSON.parse(r.attackers_json||"[]");
+    let g=systems.get(id);if(!g){g={systemId:id,kills24:0,kills60:0,kills10:0,kills5:0,isk:0,attackers60:new Set(),repeat60:new Map(),pilots10:new Set(),sides10:new Set(),lastSeen:at};systems.set(id,g);}
+    g.kills24++;g.isk+=Number(r.total_value)||0;g.lastSeen=Math.max(g.lastSeen,at);
+    if(age<=60*60000){g.kills60++;for(const a of attackers){const cid=Number(a.character_id||0);if(cid){g.attackers60.add(cid);g.repeat60.set(cid,(g.repeat60.get(cid)||0)+1);}}}
+    if(age<=10*60000){g.kills10++;if(r.victim_character_id)g.pilots10.add(Number(r.victim_character_id));for(const a of attackers){if(a.character_id)g.pilots10.add(Number(a.character_id));const side=Number(a.alliance_id||a.corporation_id||a.faction_id||0);if(side)g.sides10.add(side);}}
+    if(age<=5*60000)g.kills5++;
+    const org=primaryOrg(attackers);
+    if(org){let o=orgs.get(org);if(!o){o={orgId:org,kills:0,attackers:new Set(),systems:new Map(),lastSeen:at};orgs.set(org,o);}o.kills++;o.lastSeen=Math.max(o.lastSeen,at);for(const a of attackers)if(a.character_id)o.attackers.add(Number(a.character_id));const sight=o.systems.get(id)||{systemId:id,kills:0,lastSeen:at};sight.kills++;sight.lastSeen=Math.max(sight.lastSeen,at);o.systems.set(id,sight);}
+  }
   const camps=[],fights=[],gangs=[];
-  for(const g of systems.values()){const repeaters=[...g.repeat.values()].filter(n=>n>=2).length;if(g.kills>=3&&g.attackers.size>=3&&repeaters>=2)camps.push({systemId:g.systemId,killmails:g.kills,attackers:g.attackers.size,repeatedAttackers:repeaters,isk:g.isk,lastSeen:g.lastSeen,classification:"SUSPECTED",source:"R2Z2 killmail pattern",gateConfirmed:false});const phase=g.kills>=8&&g.pilots.size>=20&&g.sides.size>=2?"ACTIVE":g.recent5>=3&&g.pilots.size>=12&&g.sides.size>=2?"FORMING":null;if(phase)fights.push({systemId:g.systemId,phase,killmails:g.kills,pilots:g.pilots.size,sides:g.sides.size,recent5:g.recent5,momentum:g.recent5-g.older5,lastSeen:g.lastSeen,source:"R2Z2 killmail cluster"});}
+  for(const g of systems.values()){
+    const repeaters=[...g.repeat60.values()].filter(n=>n>=2).length;
+    if(g.kills60>=3&&g.attackers60.size>=3&&repeaters>=2)camps.push({systemId:g.systemId,killmails:g.kills60,attackers:g.attackers60.size,repeatedAttackers:repeaters,isk:g.isk,lastSeen:g.lastSeen,classification:"SUSPECTED",source:"R2Z2 killmail pattern",gateConfirmed:false});
+    const phase=g.kills10>=8&&g.pilots10.size>=20&&g.sides10.size>=2?"ACTIVE":g.kills5>=3&&g.pilots10.size>=12&&g.sides10.size>=2?"FORMING":null;
+    if(phase)fights.push({systemId:g.systemId,phase,killmails:g.kills10,pilots:g.pilots10.size,sides:g.sides10.size,recent5:g.kills5,momentum:g.kills5,lastSeen:g.lastSeen,source:"R2Z2 10-minute engagement cluster"});
+  }
   for(const o of orgs.values()){const trail=[...o.systems.values()].sort((a,b)=>a.lastSeen-b.lastSeen);if(o.kills>=2&&o.attackers.size>=3&&o.attackers.size<=30)gangs.push({orgId:o.orgId,killmails:o.kills,attackers:o.attackers.size,systems:trail,lastSystemId:trail.at(-1)?.systemId,lastSeen:o.lastSeen,classification:"INFERRED ORGANISATION TRAIL",source:"R2Z2 attacker associations"});}
   camps.sort((a,b)=>b.lastSeen-a.lastSeen);fights.sort((a,b)=>b.recent5-a.recent5||b.lastSeen-a.lastSeen);gangs.sort((a,b)=>b.lastSeen-a.lastSeen);
-  return {generatedAt:Date.now(),windowMinutes:60,camps,fights,gangs,limitations:["Killmails are public submissions and incomplete.","A system-level cluster does not identify a gate or prove a camp.","Organisation association is inferred from attackers on public killmails.","A lack of killmails is not evidence of safety."]};
+  return {generatedAt:now,windowMinutes:1440,rowsAnalysed:(rows.results||[]).length,possiblyTruncated:(rows.results||[]).length>=5000,camps,fights,gangs,limitations:["Killmails are public submissions and incomplete.","A system-level cluster does not identify a gate or prove a camp.","Organisation association is inferred from attackers on public killmails across a rolling 24-hour window.","Fight thresholds use a 10-minute engagement window.","A lack of killmails is not evidence of safety."]};
 }
 async function authorized(request,env){const auth=request.headers.get("Authorization")||"";const token=auth.toLowerCase().startsWith("bearer ")?auth.slice(7):"";return !!env.INTEL_REPORT_TOKEN&&token===env.INTEL_REPORT_TOKEN;}
 async function reportsApi(request,env){
