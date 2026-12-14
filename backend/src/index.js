@@ -28,9 +28,9 @@ async function collectR2Z2(env){
 async function collectEsi(env){
   const headers={"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":"2026-12-14"},base="https://esi.evetech.net/latest";
   const [kills,jumps,sov,status]=await Promise.all([fetch(base+"/universe/system_kills/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI kills HTTP "+r.status);return r.json();}),fetch(base+"/universe/system_jumps/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI jumps HTTP "+r.status);return r.json();}),fetch(base+"/sovereignty/map/",{headers}).then(r=>r.ok?r.json():[]),fetch(base+"/status/",{headers}).then(r=>r.ok?r.json():null)]);
-  const sampledAt=Date.now(),jumpMap=new Map(jumps.map(x=>[Number(x.system_id),Number(x.ship_jumps)||0])),sovMap=new Map(sov.map(x=>[Number(x.system_id),Number(x.alliance_id)||null]));
+  const sampledAt=Date.now(),killMap=new Map(kills.map(x=>[Number(x.system_id),x])),jumpMap=new Map(jumps.map(x=>[Number(x.system_id),Number(x.ship_jumps)||0])),sovMap=new Map(sov.map(x=>[Number(x.system_id),Number(x.alliance_id)||null]));
   const stmt=env.DB.prepare("INSERT OR REPLACE INTO esi_snapshots(system_id,sampled_at,npc_kills,ship_kills,pod_kills,ship_jumps,alliance_id,source) VALUES(?,?,?,?,?,?,?,'ESI')");
-  const batch=kills.map(k=>stmt.bind(Number(k.system_id),sampledAt,Number(k.npc_kills)||0,Number(k.ship_kills)||0,Number(k.pod_kills)||0,jumpMap.get(Number(k.system_id))||0,sovMap.get(Number(k.system_id))||null));for(let i=0;i<batch.length;i+=500)await env.DB.batch(batch.slice(i,i+500));
+  const ids=new Set([...killMap.keys(),...jumpMap.keys(),...sovMap.keys()]);const batch=[...ids].map(id=>{const k=killMap.get(id)||{};return stmt.bind(id,sampledAt,Number(k.npc_kills)||0,Number(k.ship_kills)||0,Number(k.pod_kills)||0,jumpMap.get(id)||0,sovMap.get(id)||null);});for(let i=0;i<batch.length;i+=500)await env.DB.batch(batch.slice(i,i+500));
   await env.DB.prepare("DELETE FROM esi_snapshots WHERE sampled_at < ?").bind(sampledAt-90*86400000).run();
   await env.DB.prepare("DELETE FROM killmails WHERE ingested_at < ?").bind(sampledAt-90*86400000).run();
   await env.DB.prepare("DELETE FROM intel_reports WHERE expires_at < ?").bind(sampledAt-7*86400000).run();
