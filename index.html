@@ -2513,5 +2513,28 @@ const logo=document.querySelector('.northerners-logo');logo?.addEventListener('e
 })();
 </script>
 
+
+<script>
+(()=>{'use strict';
+if(!('ontouchstart' in window))return;
+let lastY=null,lastScroller=null;
+const selector='.ops-dock-content,.ops-dock-scroll,.aegis-queue-list,.left-rail,.range-list';
+document.addEventListener('touchstart',e=>{
+ if(window.innerWidth>820||e.touches.length!==1){lastY=null;lastScroller=null;return;}
+ const el=e.target.closest?.(selector);
+ lastScroller=el&&el.scrollHeight>el.clientHeight+1?el:null;
+ lastY=lastScroller?e.touches[0].clientY:null;
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+ if(window.innerWidth>820||!lastScroller||lastY===null||e.touches.length!==1)return;
+ const y=e.touches[0].clientY,delta=lastY-y;
+ if(delta){e.preventDefault();lastScroller.scrollTop+=delta*1.3;lastY=y;}
+},{passive:false});
+const reset=()=>{lastY=null;lastScroller=null;};
+document.addEventListener('touchend',reset,{passive:true});
+document.addEventListener('touchcancel',reset,{passive:true});
+})();
+</script>
+
 </body>
 </html>
