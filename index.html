@@ -1100,7 +1100,7 @@ html,body{background:#060c11}
     const jwks=await res.json();const jwk=jwks.keys?.find(k=>k.kid===header.kid&&k.kty==='RSA');if(!jwk)throw new Error('The EVE access-token signing key was not found.');
     const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
     const data=new TextEncoder().encode(parts[0]+'.'+parts[1]);const valid=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,fromB64url(parts[2]),data);if(!valid)throw new Error('EVE access-token signature is invalid.');
-    const issuer=typeof claims.iss==='string'?claims.iss.replace(/\\/$/,''):'';const expectedIssuer=typeof meta.issuer==='string'?meta.issuer.replace(/\\/$/,''):'';if(!issuer||!expectedIssuer||issuer!==expectedIssuer)throw new Error(`EVE access-token issuer did not match discovery metadata (received: ${claims.iss||'missing'}).`);
+    const issuer=typeof claims.iss==='string'?(claims.iss.endsWith('/')?claims.iss.slice(0,-1):claims.iss):'';const expectedIssuer=typeof meta.issuer==='string'?(meta.issuer.endsWith('/')?meta.issuer.slice(0,-1):meta.issuer):'';if(!issuer||!expectedIssuer||issuer!==expectedIssuer)throw new Error(`EVE access-token issuer did not match discovery metadata (received: ${claims.iss||'missing'}).`);
     const aud=Array.isArray(claims.aud)?claims.aud:[claims.aud];if(!aud.includes(clientId)||!aud.includes('EVE Online'))throw new Error('EVE access token was issued for a different application.');
     if(!claims.exp||claims.exp<=Math.floor(Date.now()/1000))throw new Error('EVE access token has expired.');
     if(typeof claims.sub!=='string'||!claims.sub.startsWith('CHARACTER:EVE:'))throw new Error('EVE character identity was missing from the token.');
