@@ -404,6 +404,15 @@ html,body{background:#060c11}
 
 /* AEGIS v1.4 — map-first operating model */
 /* Keep the collapsed drawer's handle on-screen */
+/* Final layout audit: no duplicate tool nav and no overlapping scroll surfaces */
+.map-tools-bar{display:none!important}
+.ops-dock{bottom:100px}
+.map-settings-control{font-size:13px}
+@media(max-width:760px){.ops-dock{bottom:80px}.map-controls{top:54px;right:8px}}
+body.timeline-open .ops-dock{display:none!important}
+body.timeline-open .left-rail{display:none!important}
+.aegis-timeline.is-expanded{z-index:12}
+
 .ops-dock.collapsed{top:14px;right:12px;bottom:auto;left:auto;width:38px;height:42px;max-height:42px;transform:none;opacity:1;pointer-events:auto;border:1px solid #3a6970;background:#0b2027}
 .ops-dock.collapsed .dock-expand:not([hidden]){width:36px;height:40px;padding:0;align-items:center;justify-content:center;border:0;background:transparent}
 .ops-dock.collapsed .dock-expand span{font-size:20px}
@@ -596,7 +605,7 @@ body.controls-open .ops-dock{display:none}
           <button id="retryButton" class="primary-button">RETRY DATA LOAD</button>
         </div>
         <div class="map-tools-bar" role="toolbar" aria-label="Operations tools">
-          <button data-open-ops="route">ROUTE</button><button data-open-ops="fleet">FLEET</button><button data-open-ops="timers">TIMERS</button><button data-open-ops="intel">INTEL</button><button data-open-ops="kills">KILLS</button><button id="mapSettingsToggle" type="button">MAP SETTINGS</button>
+          <button data-open-ops="route">ROUTE</button><button data-open-ops="fleet">FLEET</button><button data-open-ops="timers">TIMERS</button><button data-open-ops="intel">INTEL</button><button data-open-ops="kills">KILLS</button>
         </div>
         <div class="map-top-hud">
           <div class="hud-chip"><span class="hud-label">SYSTEMS</span><strong id="systemCount">—</strong></div>
@@ -606,7 +615,7 @@ body.controls-open .ops-dock{display:none}
         <div class="map-controls">
           <button id="zoomIn" class="map-control" aria-label="Zoom in" title="Zoom in">+</button>
           <button id="zoomOut" class="map-control" aria-label="Zoom out" title="Zoom out">−</button>
-          <button id="resetView" class="map-control" aria-label="Reset map view" title="Reset view">⟲</button>
+          <button id="resetView" class="map-control" aria-label="Reset map view" title="Reset view">⟲</button><button id="mapSettingsToggle" class="map-control map-settings-control" type="button" aria-label="Map settings" title="Map settings">⚙</button>
         </div>
         <div id="pinChips" class="pin-chips" aria-label="Pinned systems"></div>
         <div id="mapTooltip" class="map-tooltip" hidden></div>
@@ -1886,13 +1895,13 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
   function render(){renderQueue();renderTimeline();renderAlert();}
   document.querySelectorAll('[data-aegis-queue]').forEach(b=>b.addEventListener('click',()=>{queueTab=b.dataset.aegisQueue;document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x===b));renderQueue();}));
   document.querySelectorAll('[data-aegis-filter]').forEach(b=>b.addEventListener('click',()=>{timelineFilter=b.dataset.aegisFilter;document.querySelectorAll('[data-aegis-filter]').forEach(x=>x.classList.toggle('active',x===b));renderTimeline();}));
-  function setAegisMode(mode){document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.collapseOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));setAegisMode('hunt');
+  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.collapseOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));setAegisMode('hunt');
   $('aegisArmAlerts')?.addEventListener('click',async()=>{if(window.NBO_OPS&&!window.NBO_OPS.opsData.zkillTimer)await window.NBO_OPS.startZkillFeed();if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();armed=true;const desktop=('Notification'in window&&Notification.permission==='granted');$('aegisAlertState').textContent=window.NBO_OPS?.opsData.zkillTimer?(desktop?'FEED LIVE · DESKTOP ARMED':'FEED LIVE · IN-APP ONLY'):'FEED UNAVAILABLE';$('aegisArmAlerts').textContent='ALERTS ARMED';render();});
   const oldRefresh=window.NBO_OPS?.refreshIntel;if(oldRefresh)window.NBO_OPS.refreshIntel=async(...args)=>{const r=await oldRefresh(...args);render();return r;};
   const oldPulse=window.NBO_OPS?.renderPulse;if(oldPulse)window.NBO_OPS.renderPulse=(...args)=>{const r=oldPulse(...args);render();return r;};
   const oldZ=window.NBO_OPS?.startZkillFeed;if(oldZ)window.NBO_OPS.startZkillFeed=async(...args)=>{const r=await oldZ(...args);render();return r;};
   const oldSelect=window.NBO_OPS?.onSystemSelected;if(oldSelect)window.NBO_OPS.onSystemSelected=(...args)=>{const r=oldSelect(...args);queueTab='selected';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='selected'));render();return r;};
-  $('mapSettingsToggle')?.addEventListener('click',()=>{document.body.classList.toggle('controls-open');if(!document.body.classList.contains('controls-open'))return;window.NBO_OPS?.collapseOpsDock();});$('aegisTimelineToggle')?.addEventListener('click',()=>{const t=document.querySelector('.aegis-timeline'),expanded=t.classList.toggle('is-expanded');$('aegisTimelineToggle').textContent=expanded?'COLLAPSE HISTORY':'EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded',String(expanded));});
+  $('mapSettingsToggle')?.addEventListener('click',()=>{document.body.classList.toggle('controls-open');if(!document.body.classList.contains('controls-open'))return;window.NBO_OPS?.collapseOpsDock();}); $('aegisTimelineToggle')?.addEventListener('click',()=>{const t=document.querySelector('.aegis-timeline'),expanded=t.classList.toggle('is-expanded');document.body.classList.toggle('timeline-open',expanded);if(expanded){document.body.classList.remove('controls-open');window.NBO_OPS?.collapseOpsDock();}else if(!document.body.classList.contains('aegis-mode-hunt')){window.NBO_OPS?.expandOpsDock();} $('aegisTimelineToggle').textContent=expanded?'COLLAPSE HISTORY':'EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded',String(expanded));});
   render();window.addEventListener('load',render);setInterval(render,5000);if(window.NBO_OPS&&!window.NBO_OPS.opsData.intelFetchedAt)setTimeout(()=>window.NBO_OPS.samplePulse(),1200);
 })();
 </script>
