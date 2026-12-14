@@ -1,0 +1,12 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS collector_state(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS killmails(killmail_id INTEGER PRIMARY KEY,killmail_hash TEXT,sequence_id INTEGER,killmail_time TEXT NOT NULL,solar_system_id INTEGER NOT NULL,victim_character_id INTEGER,victim_corporation_id INTEGER,victim_alliance_id INTEGER,victim_ship_type_id INTEGER,total_value REAL NOT NULL DEFAULT 0,attacker_count INTEGER NOT NULL DEFAULT 0,attackers_json TEXT NOT NULL,raw_json TEXT NOT NULL,source TEXT NOT NULL DEFAULT 'R2Z2',ingested_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_killmails_time ON killmails(killmail_time DESC);
+CREATE INDEX IF NOT EXISTS idx_killmails_system_time ON killmails(solar_system_id,killmail_time DESC);
+CREATE INDEX IF NOT EXISTS idx_killmails_ingested ON killmails(ingested_at);
+CREATE TABLE IF NOT EXISTS esi_snapshots(system_id INTEGER NOT NULL,sampled_at INTEGER NOT NULL,npc_kills INTEGER NOT NULL DEFAULT 0,ship_kills INTEGER NOT NULL DEFAULT 0,pod_kills INTEGER NOT NULL DEFAULT 0,ship_jumps INTEGER NOT NULL DEFAULT 0,alliance_id INTEGER,source TEXT NOT NULL DEFAULT 'ESI',PRIMARY KEY(system_id,sampled_at));
+CREATE INDEX IF NOT EXISTS idx_esi_sampled ON esi_snapshots(sampled_at);
+CREATE TABLE IF NOT EXISTS intel_reports(id TEXT PRIMARY KEY,type TEXT NOT NULL,system_id INTEGER NOT NULL,system_name TEXT NOT NULL,source TEXT,confidence TEXT NOT NULL,notes TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,visibility TEXT NOT NULL DEFAULT 'PRIVATE');
+CREATE INDEX IF NOT EXISTS idx_reports_expiry ON intel_reports(expires_at);
+CREATE TABLE IF NOT EXISTS prediction_feedback(id TEXT PRIMARY KEY,prediction_type TEXT NOT NULL,system_id INTEGER NOT NULL,predicted_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,outcome TEXT NOT NULL DEFAULT 'PENDING',outcome_at INTEGER,evidence_json TEXT,score REAL,confidence TEXT,source TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_predictions_outcome ON prediction_feedback(outcome,expires_at);

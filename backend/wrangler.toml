@@ -1,0 +1,12 @@
+name = "north-black-ops-intel"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+[vars]
+ALLOWED_ORIGIN = "https://pritch1.github.io"
+[[d1_databases]]
+binding = "DB"
+database_name = "nbo-intelligence"
+database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+migrations_dir = "migrations"
+[triggers]
+crons = ["*/1 * * * *", "0 * * * *"]

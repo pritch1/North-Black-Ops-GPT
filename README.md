@@ -30,3 +30,31 @@ The repository root `index.html` is now the AEGIS production application. AEGIS 
 A GitHub Actions workflow deploys the repository root to GitHub Pages on pushes to `main` and on manual dispatch. Check the **Actions** tab for the deployment run and its published page URL.
 
 See [AEGIS implementation and operating notes](docs/AEGIS-DEPLOYMENT.md), [hunting intelligence model](docs/HUNTING-INTELLIGENCE-MODEL.md), [theme options](docs/THEME-OPTIONS.md), [theme decision](THEME-DECISION.md), [changelog](CHANGELOG.md) and [test report](TEST-REPORT.txt).
+
+ 
+## Persistent intelligence backend (v1.5)
+
+The optional Cloudflare Worker and D1 backend adds always-on collection without changing the GitHub Pages map host.
+
+- R2Z2 sequence collector: scheduled every minute, stores deduplicated raw killmail records and the last processed sequence in D1. It starts with a small recent bootstrap window, then advances sequentially. At the live edge it stops on the first 404 and waits for the next scheduled invocation; it never skips a sequence.
+- ESI collector: hourly snapshots of system kills, jumps and sovereignty, with 90-day retention.
+- Intelligence API: recent killmails, latest ESI snapshot, suspected multi-indicator camps, organisation-associated gang trails and forming/active fight clusters.
+- Separate map assessments: hunting opportunity, hostile exposure and Black Ops suitability. Suitability remains unassessed until a jump origin/hull range is known.
+- Private human reports: separate D1 table and token-protected read/write API. Public API responses never include private reports.
+- Provenance: source and collection timestamps are returned independently. ESI remains hourly system-wide data; zKillboard remains incomplete public killmail coverage.
+
+### Backend setup
+
+1. Create a Cloudflare D1 database named `nbo-intelligence`.
+2. Copy its database ID into `backend/wrangler.toml`.
+3. In the GitHub repository, add Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The API token needs Workers Scripts: Edit and D1: Edit.
+4. Add the Worker secret `INTEL_REPORT_TOKEN` (a long random value) using `npx wrangler secret put INTEL_REPORT_TOKEN --config backend/wrangler.toml`.
+5. Run the **Deploy intelligence backend** GitHub Actions workflow, or deploy from `backend/` with Wrangler.
+6. Open PULSE in AEGIS, enter the deployed `workers.dev` URL in **INTELLIGENCE API URL**, and connect.
+
+Apply the initial schema once with:
+```sh
+npx wrangler d1 execute nbo-intelligence --remote --file=backend/schema.sql --config backend/wrangler.toml
+```
+
+The backend is not active until a Cloudflare account, D1 database, GitHub deployment secrets and the report token are configured. No credentials are stored in this repository. See `backend/README.md`.
