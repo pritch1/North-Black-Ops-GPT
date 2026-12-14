@@ -1,13 +1,15 @@
 # Theme Decision
 
-**Recommendation: AEGIS.**
+<badge>AEGIS selected and integrated</badge>
 
-The supplied design notes recommend AEGIS because it provides:
-- Clear separation between ordinary map content and alerts.
-- Distinguishable lime, amber, violet and red category colours.
-- Dense information without relying on heavy glow.
-- A command-cockpit identity suitable for long sessions.
+**AEGIS / Map Command** is the permanent design direction for NØRTH-BLACK-OPS and is now integrated into the root production application as v1.3.0.
 
-ABYSS is the more atmospheric direction. FIELD OPS has the most literal military field-console character, but needs careful contrast testing for map labels and small text.
+The selected design language is:
+- Tactical graphite surfaces and restrained teal structural accents.
+- Lime hunting opportunities.
+- Amber suspected camps and system activity.
+- Violet small-gang tracking.
+- Red fleet-fight alerts with a high-visibility alert strip.
+- Dense, readable command-console typography without relying on heavy glow.
 
-The supplied v1.2.0 archive states that no theme had yet been committed to the main app. Production integration should extend the existing AEGIS application, not replace it with a separate design laboratory.
+ABYSS and FIELD OPS remain documented alternatives only. They are not exposed as theme switches in the production application.
