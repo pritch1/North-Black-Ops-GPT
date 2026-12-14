@@ -84,7 +84,7 @@ async function collectArchive(env){
     }
     await stateSet(db,"archive_next_date",shiftArchiveDate(next,1));
   }
-  const batch=await processArchiveQueue(env,10);
+  const batch=await processArchiveQueue(env,30);
   await stateSet(db,"archive_last_poll",Date.now());
   return {indexed,indexedDate,missingDate,...batch};
 }
