@@ -607,6 +607,42 @@ body.controls-open .left-rail{background:#0d1c2c;border-color:#36516b;border-rad
  .search-block{top:9px;left:8px}
 }
 
+
+/* AEGIS 1.6 — intelligence as a first-class workspace */
+.aegis-nav button{min-width:76px}
+body.aegis-mode-intel .ops-dock .aegis-queue,
+body.aegis-mode-intel .ops-dock .dock-system-inspector{display:none!important}
+body.aegis-mode-intel .ops-dock .ops-main-tabs{display:none!important}
+body.aegis-mode-intel .ops-dock .ops-dock-scroll{display:block!important;flex:1;min-height:0;overflow-y:auto}
+body.aegis-mode-intel .ops-dock .ops-sub-tabs{display:none!important}
+body.aegis-mode-intel .ops-dock #opsIntel{display:block!important}
+body.aegis-mode-intel .ops-dock #opsRoute,
+body.aegis-mode-intel .ops-dock #opsFleet,
+body.aegis-mode-intel .ops-dock #opsTimers,
+body.aegis-mode-intel .ops-dock #opsKills{display:none!important}
+.intel-float{position:absolute;z-index:12;left:16px;top:70px}
+.intel-float-trigger{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid #426483;border-radius:5px;background:#10243aee;color:#d7eaff;font:700 9px var(--mono);letter-spacing:.12em;box-shadow:0 6px 22px #0006;cursor:pointer}
+.intel-float-trigger:hover,.intel-float-trigger[aria-expanded=true]{background:#1a3854;border-color:#75b7ee}
+.intel-float-signal{width:7px;height:7px;border-radius:50%;background:#f1bd70;box-shadow:0 0 9px #f1bd7066}
+.intel-float-chevron{color:#8fb8dc;font-size:13px}
+.intel-float-menu{position:absolute;left:0;top:41px;width:260px;padding:8px;border:1px solid #385773;border-radius:7px;background:#0b1928f7;box-shadow:0 18px 46px #000a;backdrop-filter:blur(12px)}
+.intel-float-menu[hidden]{display:none}
+.intel-float-heading{padding:7px 8px 9px;color:#819db9;font:8px var(--mono);letter-spacing:.16em}
+.intel-float-menu button{display:flex;align-items:center;gap:11px;width:100%;padding:9px 8px;border:0;border-top:1px solid #20364c;background:transparent;color:#a9c8e5;text-align:left;font:16px var(--mono);cursor:pointer}
+.intel-float-menu button:hover{background:#142b42;color:#e4f3ff}
+.intel-float-menu button span{display:flex;flex-direction:column;gap:3px}
+.intel-float-menu button b{font:600 10px var(--sans);letter-spacing:.04em;color:#e0edf9}
+.intel-float-menu button small{font:9px var(--sans);color:#8ca4bd}
+body.aegis-mode-intel .ops-dock-head{background:#142a40}
+body.aegis-mode-intel .ops-dock-title strong:after{content:" / INTELLIGENCE";color:#8ebbe2;font-size:9px}
+@media(max-width:760px){
+ .aegis-nav button{min-width:0}
+ .intel-float{left:8px;top:54px}
+ .intel-float-trigger{height:30px;padding:0 9px;font-size:8px}
+ .intel-float-menu{width:min(260px,calc(100vw - 20px))}
+ body.aegis-mode-intel .ops-dock{height:min(64dvh,560px)}
+}
+
 </style>
 </head>
 <body>
@@ -616,7 +652,7 @@ body.controls-open .left-rail{background:#0d1c2c;border-color:#36516b;border-rad
         <div class="brand-mark" aria-hidden="true">N<span>Ø</span></div>
         <div><div class="brand-name">NØRTH-BLACK-OPS</div><div class="brand-sub">AEGIS // MAP COMMAND</div></div>
 </div>
-<nav class="aegis-nav" aria-label="Command areas"><button class="active" data-aegis-nav="hunt" aria-pressed="true">HUNT</button><button data-aegis-nav="blops" aria-pressed="false">BLOPS</button><button data-aegis-nav="track" aria-pressed="false">TRACK</button><button data-aegis-nav="fleet" aria-pressed="false">FLEET</button></nav>
+<nav class="aegis-nav" aria-label="Command areas"><button class="active" data-aegis-nav="hunt" aria-pressed="true">HUNT</button><button data-aegis-nav="blops" aria-pressed="false">BLOPS</button><button data-aegis-nav="track" aria-pressed="false">TRACK</button><button data-aegis-nav="fleet" aria-pressed="false">FLEET</button><button data-aegis-nav="intel" aria-pressed="false">INTEL</button></nav>
 <div class="top-meta">
         <span class="live-dot"></span><span id="dataStatus" class="data-status">CONNECTING TO SDE</span>
         <button id="myLocation" class="header-action" hidden>◎ MY LOCATION</button>
@@ -703,7 +739,7 @@ body.controls-open .left-rail{background:#0d1c2c;border-color:#36516b;border-rad
         <div class="map-bottom-status"><span id="projectionLabel">SCHEMATIC PROJECTION</span><span id="coordsLabel">DRAG TO PAN · WHEEL TO ZOOM</span></div>
       </section>
 
-  <aside id="opsDock" class="ops-dock" aria-label="Fleet operations command panel">
+  <div class="intel-float" id="intelFloat"><button type="button" id="intelFloatToggle" class="intel-float-trigger" aria-expanded="false" aria-controls="intelFloatMenu"><span class="intel-float-signal"></span> QUICK INTEL <span class="intel-float-chevron">⌄</span></button><div class="intel-float-menu" id="intelFloatMenu" hidden><div class="intel-float-heading">INTELLIGENCE SHORTCUTS</div><button type="button" data-intel-shortcut="intel">⌖ <span><b>System intel</b><small>Public activity and local markers</small></span></button><button type="button" data-intel-shortcut="camps">△ <span><b>Camps & threats</b><small>Gate camps and threat markers</small></span></button><button type="button" data-intel-shortcut="track">◎ <span><b>Gang sightings</b><small>Tracked hunters and sightings</small></span></button><button type="button" data-intel-shortcut="fleet">◉ <span><b>Fleet engagements</b><small>Active fights and event feed</small></span></button><button type="button" data-intel-shortcut="history">≋ <span><b>Recent activity</b><small>Open operational timeline</small></span></button></div></div>\n<aside id="opsDock" class="ops-dock" aria-label="Fleet operations command panel">
     <div class="ops-dock-head">
       <div class="ops-dock-title"><span class="dock-overline">COMMAND / FLEET SYSTEMS</span><strong>NØRTH-BLACK-OPS</strong><span class="ops-status" id="opsStatus">LOCAL DATA</span></div>
       <div class="ops-head-actions"><span class="dock-state"><i></i> COMMAND POST</span><button id="closeOps" class="icon-button dock-collapse-button" aria-label="Collapse command panel" title="Collapse command panel">›</button></div>
@@ -734,7 +770,7 @@ body.controls-open .left-rail{background:#0d1c2c;border-color:#36516b;border-rad
     <nav class="ops-main-tabs" aria-label="Operations areas"><button data-main-tab="blops" class="active">BLOPS</button><button data-main-tab="hunters">HUNTERS</button><button data-main-tab="pulse">PULSE</button></nav>
     <div class="ops-dock-scroll">
     <section id="opsBlops" class="ops-main-pane">
-      <nav class="ops-sub-tabs" aria-label="Black Ops tools"><button data-sub-tab="route" class="active">ROUTE</button><button data-sub-tab="fleet">FLEET</button><button data-sub-tab="timers">TIMERS</button><button data-sub-tab="intel">INTEL</button><button data-sub-tab="kills">KILLS</button></nav>
+      <nav class="ops-sub-tabs" aria-label="Black Ops tools"><button data-sub-tab="route" class="active">ROUTE</button><button data-sub-tab="fleet">FLEET</button><button data-sub-tab="timers">TIMERS</button><button data-sub-tab="kills">KILLS</button></nav>
       <div id="opsRoute" class="ops-pane active">
         <div class="ops-grid two"><label>DESTINATION SYSTEM<input id="routeTarget" list="systemOptions" placeholder="Search destination"></label><label>ROUTE MODE<select id="routeMode"><option value="balanced">Balanced safety</option><option value="harbours">Harbours only</option><option value="fastest">Fastest</option></select></label></div>
         <div class="ops-grid two"><label>EXTRA JUMPS ALLOWED <b id="extraJumpsValue">2</b><input id="extraJumps" type="range" min="0" max="10" value="2"></label><label>JUMP HULL<select id="routeHull"><option>Black Ops</option><option>Carrier</option><option>Dreadnought</option><option>FAX</option><option>Supercarrier</option><option>Titan</option><option>Jump Freighter</option></select></label></div>
@@ -1976,13 +2012,13 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
   function render(){renderQueue();renderTimeline();renderAlert();}
   document.querySelectorAll('[data-aegis-queue]').forEach(b=>b.addEventListener('click',()=>{queueTab=b.dataset.aegisQueue;document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x===b));renderQueue();}));
   document.querySelectorAll('[data-aegis-filter]').forEach(b=>b.addEventListener('click',()=>{timelineFilter=b.dataset.aegisFilter;document.querySelectorAll('[data-aegis-filter]').forEach(x=>x.classList.toggle('active',x===b));renderTimeline();}));
-  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.collapseOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));setAegisMode('hunt');
+  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet','aegis-mode-intel');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.collapseOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else if(mode==='intel'){window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('intel');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));setAegisMode('hunt');
   $('aegisArmAlerts')?.addEventListener('click',async()=>{if(window.NBO_OPS&&!window.NBO_OPS.opsData.zkillTimer)await window.NBO_OPS.startZkillFeed();if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();armed=true;const desktop=('Notification'in window&&Notification.permission==='granted');$('aegisAlertState').textContent=window.NBO_OPS?.opsData.zkillTimer?(desktop?'FEED LIVE · DESKTOP ARMED':'FEED LIVE · IN-APP ONLY'):'FEED UNAVAILABLE';$('aegisArmAlerts').textContent='ALERTS ARMED';render();});
   const oldRefresh=window.NBO_OPS?.refreshIntel;if(oldRefresh)window.NBO_OPS.refreshIntel=async(...args)=>{const r=await oldRefresh(...args);render();return r;};
   const oldPulse=window.NBO_OPS?.renderPulse;if(oldPulse)window.NBO_OPS.renderPulse=(...args)=>{const r=oldPulse(...args);render();return r;};
   const oldZ=window.NBO_OPS?.startZkillFeed;if(oldZ)window.NBO_OPS.startZkillFeed=async(...args)=>{const r=await oldZ(...args);render();return r;};
   const oldSelect=window.NBO_OPS?.onSystemSelected;if(oldSelect)window.NBO_OPS.onSystemSelected=(...args)=>{const r=oldSelect(...args);queueTab='selected';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='selected'));render();return r;};
-  $('mapSettingsToggle')?.addEventListener('click',()=>{document.body.classList.toggle('controls-open');if(!document.body.classList.contains('controls-open'))return;window.NBO_OPS?.collapseOpsDock();}); $('aegisTimelineToggle')?.addEventListener('click',()=>{const t=document.querySelector('.aegis-timeline'),expanded=t.classList.toggle('is-expanded');document.body.classList.toggle('timeline-open',expanded);if(expanded){document.body.classList.remove('controls-open');window.NBO_OPS?.collapseOpsDock();}else if(!document.body.classList.contains('aegis-mode-hunt')){window.NBO_OPS?.expandOpsDock();} $('aegisTimelineToggle').textContent=expanded?'COLLAPSE HISTORY':'EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded',String(expanded));});
+  $('mapSettingsToggle')?.addEventListener('click',()=>{document.body.classList.toggle('controls-open');if(!document.body.classList.contains('controls-open'))return;window.NBO_OPS?.collapseOpsDock();});$('intelFloatToggle')?.addEventListener('click',()=>{const menu=$('intelFloatMenu'),open=menu.hasAttribute('hidden');menu.toggleAttribute('hidden',!open);$('intelFloatToggle').setAttribute('aria-expanded',String(open));});document.querySelectorAll('[data-intel-shortcut]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.intelShortcut;if(k==='history'){const t=document.querySelector('.aegis-timeline');if(!t.classList.contains('is-expanded'))$('aegisTimelineToggle').click();}else if(k==='camps'){setAegisMode('intel');}else setAegisMode(k);$('intelFloatMenu').setAttribute('hidden','');$('intelFloatToggle').setAttribute('aria-expanded','false');}));document.addEventListener('click',e=>{if(!$('intelFloat')?.contains(e.target)){$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');}}); $('aegisTimelineToggle')?.addEventListener('click',()=>{const t=document.querySelector('.aegis-timeline'),expanded=t.classList.toggle('is-expanded');document.body.classList.toggle('timeline-open',expanded);if(expanded){document.body.classList.remove('controls-open');window.NBO_OPS?.collapseOpsDock();}else if(!document.body.classList.contains('aegis-mode-hunt')){window.NBO_OPS?.expandOpsDock();} $('aegisTimelineToggle').textContent=expanded?'COLLAPSE HISTORY':'EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded',String(expanded));});
   render();window.addEventListener('load',render);setInterval(render,5000);if(window.NBO_OPS&&!window.NBO_OPS.opsData.intelFetchedAt)setTimeout(()=>window.NBO_OPS.samplePulse(),1200);
 })();
 </script>
