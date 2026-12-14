@@ -403,6 +403,12 @@ html,body{background:#060c11}
 
 
 /* AEGIS v1.4 — map-first operating model */
+/* Keep the collapsed drawer's handle on-screen */
+.ops-dock.collapsed{top:14px;right:12px;bottom:auto;left:auto;width:38px;height:42px;max-height:42px;transform:none;opacity:1;pointer-events:auto;border:1px solid #3a6970;background:#0b2027}
+.ops-dock.collapsed .dock-expand:not([hidden]){width:36px;height:40px;padding:0;align-items:center;justify-content:center;border:0;background:transparent}
+.ops-dock.collapsed .dock-expand span{font-size:20px}
+@media(max-width:760px){.ops-dock.collapsed{top:auto;bottom:62px;right:10px;left:auto;width:38px;height:42px;max-height:42px;transform:none}}
+
 .app-shell{min-height:0}
 .topbar{height:60px;padding:0 18px;gap:14px}
 .aegis-nav{display:flex;align-items:center;gap:4px}
@@ -590,7 +596,7 @@ body.controls-open .ops-dock{display:none}
           <button id="retryButton" class="primary-button">RETRY DATA LOAD</button>
         </div>
         <div class="map-tools-bar" role="toolbar" aria-label="Operations tools">
-          <button data-open-ops="route">ROUTE</button><button data-open-ops="fleet">FLEET</button><button data-open-ops="timers">TIMERS</button><button data-open-ops="intel">INTEL</button><button data-open-ops="kills">KILLS</button>
+          <button data-open-ops="route">ROUTE</button><button data-open-ops="fleet">FLEET</button><button data-open-ops="timers">TIMERS</button><button data-open-ops="intel">INTEL</button><button data-open-ops="kills">KILLS</button><button id="mapSettingsToggle" type="button">MAP SETTINGS</button>
         </div>
         <div class="map-top-hud">
           <div class="hud-chip"><span class="hud-label">SYSTEMS</span><strong id="systemCount">—</strong></div>
