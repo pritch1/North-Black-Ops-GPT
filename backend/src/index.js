@@ -44,7 +44,7 @@ async function processArchiveQueue(env,limit=30){
     const group=rows.slice(i,i+3);
     const results=await Promise.all(group.map(async row=>{
       try{
-        const r=await fetch("https://esi.evetech.net/latest/killmails/"+row.killmail_id+"/"+row.killmail_hash+"/",{headers:{"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":"2026-12-14"}});
+        const r=await fetch("https://esi.evetech.net/latest/killmails/"+row.killmail_id+"/"+row.killmail_hash+"/",{headers:{"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":new Date(Date.now()-11*3600000).toISOString().slice(0,10)}});
         if(r.status===420||r.status===429){const retry=Math.max(60,Number(r.headers.get("Retry-After")||60));await stateSet(db,"archive_backoff_until",Date.now()+retry*1000);return {kind:"throttled"};}
         if(r.status===404){await db.prepare("UPDATE archive_queue SET status='MISSING',processed_at=? WHERE killmail_id=?").bind(Date.now(),row.killmail_id).run();return {kind:"missing"};}
         if(!r.ok)throw new Error("ESI killmail HTTP "+r.status);
@@ -90,7 +90,7 @@ async function collectArchive(env){
 }
 
 async function collectEsi(env){
-  const headers={"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":"2026-12-14"},base="https://esi.evetech.net/latest";
+  const headers={"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":new Date(Date.now()-11*3600000).toISOString().slice(0,10)},base="https://esi.evetech.net/latest";
   const [kills,jumps,sov,status]=await Promise.all([fetch(base+"/universe/system_kills/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI kills HTTP "+r.status);return r.json();}),fetch(base+"/universe/system_jumps/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI jumps HTTP "+r.status);return r.json();}),fetch(base+"/sovereignty/map/",{headers}).then(r=>r.ok?r.json():[]),fetch(base+"/status/",{headers}).then(r=>r.ok?r.json():null)]);
   const sampledAt=Date.now(),killMap=new Map(kills.map(x=>[Number(x.system_id),x])),jumpMap=new Map(jumps.map(x=>[Number(x.system_id),Number(x.ship_jumps)||0])),sovMap=new Map(sov.map(x=>[Number(x.system_id),Number(x.alliance_id)||null]));
   const stmt=env.DB.prepare("INSERT OR REPLACE INTO esi_snapshots(system_id,sampled_at,npc_kills,ship_kills,pod_kills,ship_jumps,alliance_id,source) VALUES(?,?,?,?,?,?,?,'ESI')");
