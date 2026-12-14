@@ -880,6 +880,24 @@ body.timeline-open .ops-dock{display:none!important}
   .aegis-timeline{bottom:5px;height:32px}
 }
 
+
+/* Precision navigation and system picker */
+#systemSuggestions{position:absolute;z-index:35;top:calc(100% + 3px);left:0;right:0;max-height:min(42vh,320px);overflow-y:auto;background:#081521;border:1px solid #42617b;border-radius:5px;box-shadow:0 12px 28px #000b}
+#systemSuggestions[hidden]{display:none}
+.system-suggestion{display:flex;flex-direction:column;gap:3px;width:100%;padding:9px 10px;text-align:left;border:0;border-bottom:1px solid #1c3041;background:transparent;color:#dcebf2;cursor:pointer}
+.system-suggestion:last-child{border-bottom:0}
+.system-suggestion:active,.system-suggestion:hover{background:#17334b}
+.system-suggestion strong{font:10px var(--mono);letter-spacing:.04em}
+.system-suggestion small{font:8px var(--mono);color:#83a5b5}
+.system-suggestion-empty{padding:10px;color:#91a5b2;font:9px var(--mono)}
+.centre-map-control{border-color:#548f88!important;color:#a6e6d8!important;background:#102c2c!important}
+@media(max-width:760px){
+ .search-block{z-index:36}
+ #systemSuggestions{max-height:35dvh}
+ .centre-map-control{width:34px;height:34px;border-color:#6bb7a9!important;box-shadow:0 0 0 2px #081521,0 3px 12px #0009}
+ #mapCanvas{touch-action:none}
+}
+
 </style>
 </head>
 <body>
@@ -905,7 +923,7 @@ body.timeline-open .ops-dock{display:none!important}
           <label for="systemSearch">SYSTEM SEARCH</label>
           <div class="search-wrap">
             <input id="systemSearch" type="search" list="systemOptions" placeholder="Find a system…" autocomplete="off">
-            <datalist id="systemOptions"></datalist>
+            <datalist id="systemOptions"></datalist><div id="systemSuggestions" role="listbox" aria-label="Matching solar systems" hidden></div>
             <button id="searchButton" class="icon-button" aria-label="Find system" title="Find system">⌕</button>
           </div>
         </div>
@@ -964,7 +982,7 @@ body.timeline-open .ops-dock{display:none!important}
         <div class="map-controls">
           <button id="zoomIn" class="map-control" aria-label="Zoom in" title="Zoom in">+</button>
           <button id="zoomOut" class="map-control" aria-label="Zoom out" title="Zoom out">−</button>
-          <button id="resetView" class="map-control" aria-label="Reset map view" title="Reset view">⟲</button><button id="mapSettingsToggle" class="map-control map-settings-control" type="button" aria-label="Map settings" title="Map settings">⚙</button>
+          <button id="resetView" class="map-control" aria-label="Reset map view" title="Reset view">⟲</button><button id="centreMap" class="map-control centre-map-control" aria-label="Centre map" title="Centre on selected system or your EVE location">◎</button><button id="mapSettingsToggle" class="map-control map-settings-control" type="button" aria-label="Map settings" title="Map settings">⚙</button>
         </div>
         <div id="pinChips" class="pin-chips" aria-label="Pinned systems"></div>
         <div id="mapTooltip" class="map-tooltip" hidden></div>
@@ -1170,7 +1188,7 @@ body.timeline-open .ops-dock{display:none!important}
     systems: [], byId: new Map(), byName: new Map(), gates: [], regions: new Map(),
     projection: '2d', scale: 1, tx: 0, ty: 0, dpr: 1, width: 0, height: 0,
     selected: null, hover: null, dragging: false, pointers: new Map(), pinchStart: null,
-    mapReady: false, sdeRelease: 'LATEST', approxProjectionCount: 0, raf: 0, regionLabels: [], lastSystemLabelCount: 0, lastSystemLabelNames: [],
+    mapReady: false, locationFocused:false, sdeRelease: 'LATEST', approxProjectionCount: 0, raf: 0, regionLabels: [], lastSystemLabelCount: 0, lastSystemLabelNames: [],
     bounds: null, twoDScale: 1, npcStationSystems: new Set(), originId: null, rangeSystems: [], highSecSystems: [], rangeClass: null, auth: null, currentSystemId: null, currentShipTypeId:null, isOnline:null, fatigue:null, pollTimer: null, locationStatus: 'NOT LOGGED IN', locationUpdatedAt:0
   };
   const SHIPS = {'Black Ops':4,'Carrier':3.5,'Dreadnought':3.5,'FAX':3.5,'Supercarrier':3,'Titan':3,'Jump Freighter':5};
@@ -1315,7 +1333,22 @@ body.timeline-open .ops-dock{display:none!important}
     state.scale = Math.min(6e-13, Math.max(2e-17, fittedScale));
     state.tx = state.width/2 - b.cx*state.scale;
     state.ty = state.height/2 - b.cy*state.scale;
-    scheduleDraw();
+    clampMapView();scheduleDraw();
+  }
+  // Keep the New Eden play-space inside a recoverable viewport: at least an edge
+  // of the universe remains visible, and smaller fitted extents stay centred.
+  function clampMapView(){
+    if(!state.bounds||!state.width||!state.height)return;
+    const b=state.bounds, pad=34;
+    const minX=pad-b.maxX*state.scale,maxX=state.width-pad-b.minX*state.scale;
+    const minY=pad-b.maxY*state.scale,maxY=state.height-pad-b.minY*state.scale;
+    state.tx=minX>maxX?(state.width-(b.minX+b.maxX)*state.scale)/2:Math.max(minX,Math.min(maxX,state.tx));
+    state.ty=minY>maxY?(state.height-(b.minY+b.maxY)*state.scale)/2:Math.max(minY,Math.min(maxY,state.ty));
+  }
+  function centreMap(){
+    const target=state.selected?state.byId.get(state.selected):(state.currentSystemId?state.byId.get(state.currentSystemId):null);
+    if(target){state.scale=Math.max(state.scale,8e-14);const p=positionOf(target);state.tx=state.width/2-p.x*state.scale;state.ty=state.height/2-p.y*state.scale;clampMapView();scheduleDraw();}
+    else setViewToFit();
   }
   function worldToScreen(p) { return {x:p.x*state.scale+state.tx,y:p.y*state.scale+state.ty}; }
   function screenToWorld(x,y) { return {x:(x-state.tx)/state.scale,y:(y-state.ty)/state.scale}; }
@@ -1544,14 +1577,25 @@ body.timeline-open .ops-dock{display:none!important}
     scheduleDraw();
     return chosen.length;
   }
+  function renderSystemSuggestions(){
+    const host=$('systemSuggestions'),q=$('systemSearch').value.trim().toLocaleLowerCase();
+    if(!q||q.length<1||!state.mapReady){host.hidden=true;return;}
+    const matches=state.systems.filter(x=>x.name.toLocaleLowerCase().includes(q)).sort((a,b)=>{
+      const ap=a.name.toLocaleLowerCase().startsWith(q)?0:1,bp=b.name.toLocaleLowerCase().startsWith(q)?0:1;
+      return ap-bp||a.name.localeCompare(b.name)||(state.regions.get(a.regionId)||'').localeCompare(state.regions.get(b.regionId)||'');
+    }).slice(0,12);
+    host.replaceChildren();
+    if(!matches.length){const empty=document.createElement('div');empty.className='system-suggestion-empty';empty.textContent='NO MATCHING SYSTEMS';host.append(empty);}
+    for(const sys of matches){const b=document.createElement('button');b.type='button';b.className='system-suggestion';b.setAttribute('role','option');const name=document.createElement('strong'),region=document.createElement('small');name.textContent=sys.name;region.textContent=state.regions.get(sys.regionId)||'Unknown region';b.append(name,region);b.addEventListener('click',()=>{$('systemSearch').value=sys.name;host.hidden=true;state.scale=Math.max(state.scale,8e-14);selectSystem(sys,true);clampMapView();scheduleDraw();});host.append(b);}
+    host.hidden=false;
+  }
   function centreSearch() {
     const q=$('systemSearch').value.trim().toLocaleLowerCase();if(!q)return;
     let s=state.byName.get(q);
     if(!s){s=state.systems.find(x=>x.name.toLocaleLowerCase().startsWith(q));}
     if(!s){status('SYSTEM NOT FOUND',true);return;}
     if(!state.mapReady)return;
-    const p=positionOf(s);state.scale=Math.max(state.scale,5e-14);state.tx=state.width/2-p.x*state.scale;state.ty=state.height/2-p.y*state.scale;
-    selectSystem(s,true);status('SDE DATA READY');
+    state.scale=Math.max(state.scale,8e-14);selectSystem(s,true);clampMapView();status('SDE DATA READY');$('systemSuggestions').hidden=true;
   }
   function setProjection(proj) {
     if(state.projection===proj)return;
@@ -1611,11 +1655,16 @@ body.timeline-open .ops-dock{display:none!important}
   async function refreshAccessToken(){if(!state.auth?.refreshToken)throw new Error('EVE session expired. Log in again.');const meta=await getSsoMetadata();const cfg=getAuthConfig();const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:state.auth.refreshToken,client_id:state.auth.clientId||cfg.clientId});const r=await fetch(meta.token_endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});if(!r.ok)throw new Error('EVE session refresh failed. Please log in again.');const token=await r.json();const identity=await verifyAccessToken(token.access_token,meta,state.auth.clientId||cfg.clientId);state.auth={...state.auth,...identity,accessToken:token.access_token,refreshToken:token.refresh_token||state.auth.refreshToken,expiresAt:Date.now()+Number(token.expires_in||1200)*1000};const saved={refreshToken:state.auth.refreshToken,characterId:state.auth.characterId,characterName:state.auth.characterName,clientId:state.auth.clientId,callback:state.auth.callback};storeSet('nbo.session.v1',JSON.stringify(saved));return state.auth.accessToken;}
   async function ensureAccessToken(){if(!state.auth)throw new Error('Not logged in.');if(state.auth.expiresAt<Date.now()+30000)await refreshAccessToken();return state.auth.accessToken;}
   async function esiGet(path){let token=await ensureAccessToken();const url='https://esi.evetech.net/latest/'+path;let res=await fetch(url,{headers:{Authorization:'Bearer '+token,'Accept':'application/json','X-Compatibility-Date':'2026-12-12'}});if(res.status===401){await refreshAccessToken();token=await ensureAccessToken();res=await fetch(url,{headers:{Authorization:'Bearer '+token,'Accept':'application/json','X-Compatibility-Date':'2026-12-12'}});}if(!res.ok)throw new Error(`ESI location request returned HTTP ${res.status}.`);return res.json();}
-  async function pollLocation(silent=false){if(!state.auth)return;try{const loc=await esiGet(`characters/${state.auth.characterId}/location/`);const id=Number(loc.solar_system_id);if(!Number.isFinite(id)){state.locationStatus='LOCATION NOT AVAILABLE';throw new Error('ESI did not return a solar system. The pilot may be offline or in an unmapped location.');}state.currentSystemId=id;state.locationUpdatedAt=Date.now();state.locationStatus=state.byId.has(id)?'IN NEW EDEN':'OUTSIDE MAP';const s=state.byId.get(id);if(s){state.originId=id;recalculateRange();$('currentSystemName').textContent=s.name;$('currentSystemSec').textContent='SEC '+s.security.toFixed(1);$('currentSystemChip').hidden=false;}else{$('currentSystemName').textContent=`SYSTEM ${id} · OUTSIDE MAP`;$('currentSystemSec').textContent='—';$('currentSystemChip').hidden=false;}const cfg=getAuthConfig();if(cfg.shipScope){try{const ship=await esiGet(`characters/${state.auth.characterId}/ship/`);state.currentShipTypeId=Number(ship.ship_type_id)||null;}catch(_){state.currentShipTypeId=null;}try{const online=await esiGet(`characters/${state.auth.characterId}/online/`);state.isOnline=!!online.online;}catch(_){state.isOnline=null;}}status('EVE LOCATION LIVE');scheduleDraw();window.NBO_OPS?.autoShareAfterLogin?.();}catch(err){state.locationUpdatedAt=0;state.locationStatus='LOCATION UNAVAILABLE';if(!silent)console.warn('[NBO] Location poll:',err);$('currentSystemName').textContent='LOCATION UNAVAILABLE';$('currentSystemSec').textContent='—';$('currentSystemChip').hidden=false;status('LOCATION UNAVAILABLE',true);}}
+  async function pollLocation(silent=false){if(!state.auth)return;try{const loc=await esiGet(`characters/${state.auth.characterId}/location/`);const id=Number(loc.solar_system_id);if(!Number.isFinite(id)){state.locationStatus='LOCATION NOT AVAILABLE';throw new Error('ESI did not return a solar system. The pilot may be offline or in an unmapped location.');}state.currentSystemId=id;state.locationUpdatedAt=Date.now();state.locationStatus=state.byId.has(id)?'IN NEW EDEN':'OUTSIDE MAP';const s=state.byId.get(id);if(s){state.originId=id;recalculateRange();if(!state.locationFocused){state.scale=Math.max(state.scale,8e-14);selectSystem(s,true);state.locationFocused=true;clampMapView();} $('currentSystemName').textContent=s.name;$('currentSystemSec').textContent='SEC '+s.security.toFixed(1);$('currentSystemChip').hidden=false;}else{$('currentSystemName').textContent=`SYSTEM ${id} · OUTSIDE MAP`;$('currentSystemSec').textContent='—';$('currentSystemChip').hidden=false;}const cfg=getAuthConfig();if(cfg.shipScope){try{const ship=await esiGet(`characters/${state.auth.characterId}/ship/`);state.currentShipTypeId=Number(ship.ship_type_id)||null;}catch(_){state.currentShipTypeId=null;}try{const online=await esiGet(`characters/${state.auth.characterId}/online/`);state.isOnline=!!online.online;}catch(_){state.isOnline=null;}}status('EVE LOCATION LIVE');scheduleDraw();window.NBO_OPS?.autoShareAfterLogin?.();}catch(err){state.locationUpdatedAt=0;state.locationStatus='LOCATION UNAVAILABLE';if(!silent)console.warn('[NBO] Location poll:',err);$('currentSystemName').textContent='LOCATION UNAVAILABLE';$('currentSystemSec').textContent='—';$('currentSystemChip').hidden=false;status('LOCATION UNAVAILABLE',true);}}
   function renderAuthState(){if(state.auth){$('loginButton').textContent=state.auth.characterName;$('loginButton').classList.add('connected');$('myLocation').hidden=false;}else{$('loginButton').textContent='LOGIN WITH EVE';$('loginButton').classList.remove('connected');$('myLocation').hidden=true;}}
   async function restoreSession(){try{const saved=JSON.parse(storeGet('nbo.session.v1')||'null');if(!saved?.refreshToken)return;const meta=await getSsoMetadata();const cfg=loadConfig();const auth={...saved,clientId:saved.clientId||getAuthConfig().clientId};const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:auth.refreshToken,client_id:auth.clientId});const r=await fetch(meta.token_endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});if(!r.ok)throw new Error('Saved EVE session expired or revoked.');const tok=await r.json();const identity=await verifyAccessToken(tok.access_token,meta,auth.clientId);state.auth={...auth,...identity,accessToken:tok.access_token,refreshToken:tok.refresh_token||auth.refreshToken,expiresAt:Date.now()+Number(tok.expires_in||1200)*1000};renderAuthState();await pollLocation(true);scheduleLocationPoll();}catch(err){storeRemove('nbo.session.v1');state.auth=null;renderAuthState();console.warn('[NBO] Saved EVE session could not be restored:',err.message);}}
   function scheduleLocationPoll(){if(state.pollTimer)clearTimeout(state.pollTimer);if(!state.auth)return;state.pollTimer=setTimeout(async()=>{await pollLocation(true);scheduleLocationPoll();},6000);}
-  async function handleLoginClick(){if(state.auth){if(confirm(`Log out ${state.auth.characterName} from NØRTH-BLACK-OPS?`)){if(window.NBO_OPS?.stopPrivateSharing)await window.NBO_OPS.stopPrivateSharing(true);state.auth=null;state.currentSystemId=null;state.originId=null;state.locationStatus='NOT LOGGED IN';storeRemove('nbo.session.v1');renderAuthState();$('currentSystemChip').hidden=true;recalculateRange();status('CCP SDE READY');if(state.pollTimer)clearTimeout(state.pollTimer);}return;}try{const u=await createAuthUrl();location.assign(u);}catch(err){alert(err.message);}}
+  async function handleLoginClick(){
+    if(state.auth){if(confirm(`Log out ${state.auth.characterName} from NØRTH-BLACK-OPS?`)){if(window.NBO_OPS?.stopPrivateSharing)await window.NBO_OPS.stopPrivateSharing(true);state.auth=null;state.currentSystemId=null;state.originId=null;state.locationFocused=false;state.locationStatus='NOT LOGGED IN';storeRemove('nbo.session.v1');renderAuthState();$('currentSystemChip').hidden=true;recalculateRange();status('CCP SDE READY');if(state.pollTimer)clearTimeout(state.pollTimer);}return;}
+    const button=$('loginButton');button.disabled=true;button.textContent='CONNECTING TO EVE…';status('OPENING EVE SSO');
+    try{const u=await createAuthUrl();if(!u||!u.startsWith('https://'))throw new Error('EVE SSO did not return a valid secure authorisation URL.');location.href=u;}
+    catch(err){console.error('[NBO] EVE SSO launch failed',err);status('EVE SSO ERROR',true);alert('Could not start the EVE Online connection. '+err.message+'\n\nCheck your connection and the registered callback URL in EVE Developer Portal.');button.disabled=false;button.textContent='LOGIN WITH EVE';}
+  }
   function loadCallbackFromUrl(){const p=new URLSearchParams(location.search);const code=p.get('code'),returnedState=p.get('state'),err=p.get('error');if(err){history.replaceState({},'',location.pathname);alert('EVE login was not completed: '+(p.get('error_description')||err));return;}if(code){history.replaceState({},'',location.pathname);exchangeCode(code,returnedState).then(scheduleLocationPoll).catch(e=>alert(e.message));}}
   function saveAdvancedSettings(){const cfg={clientId:$('clientIdInput').value.trim()||DEFAULT_CLIENT_ID,callback:$('callbackInput').value.trim(),locationScope:$('scopeLocation').checked,shipScope:$('scopeShip').checked,fatigueScope:$('scopeFatigue').checked,fleetScope:$('scopeFleet').checked,killmailScope:$('scopeKillmails').checked,waypointScope:$('scopeWaypoint').checked};if(!cfg.callback)cfg.callback=`${location.origin}${location.pathname}`;if(!cfg.callback.startsWith('https://')&&!cfg.callback.startsWith('http://localhost')){alert('Use an HTTPS callback URL or http://localhost.');return;}saveConfig(cfg);$('advancedDialog').close();}
   function openAdvancedSettings(){const cfg=getAuthConfig();$('clientIdInput').value=cfg.clientId;$('callbackInput').value=cfg.callback;$('scopeLocation').checked=cfg.locationScope;$('scopeShip').checked=cfg.shipScope;$('scopeFatigue').checked=cfg.fatigueScope;$('scopeFleet').checked=cfg.fleetScope;$('scopeKillmails').checked=cfg.killmailScope;$('scopeWaypoint').checked=cfg.waypointScope;$('advancedDialog').showModal();}
@@ -1666,19 +1715,19 @@ body.timeline-open .ops-dock{display:none!important}
       status('SDE UNAVAILABLE',true);
     }
   }
-  function zoomAt(factor,x=state.width/2,y=state.height/2){const before=screenToWorld(x,y);state.scale=Math.min(6e-13,Math.max(2e-17,state.scale*factor));state.tx=x-before.x*state.scale;state.ty=y-before.y*state.scale;scheduleDraw();}
+  function zoomAt(factor,x=state.width/2,y=state.height/2){const before=screenToWorld(x,y);state.scale=Math.min(6e-13,Math.max(2e-17,state.scale*factor));state.tx=x-before.x*state.scale;state.ty=y-before.y*state.scale;clampMapView();scheduleDraw();}
   function pointerPos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
   canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);state.pointers.set(e.pointerId,pointerPos(e));if(state.pointers.size===1){state.dragging=true;canvas.classList.add('dragging');state.dragStart={...pointerPos(e),tx:state.tx,ty:state.ty};}else if(state.pointers.size===2){const pts=[...state.pointers.values()];state.pinchStart={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),scale:state.scale,mid:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2}};}e.preventDefault();});
-  canvas.addEventListener('pointermove',e=>{const p=pointerPos(e);if(state.pointers.has(e.pointerId)){state.pointers.set(e.pointerId,p);if(state.pointers.size===1&&state.dragging){state.tx=state.dragStart.tx+(p.x-state.dragStart.x);state.ty=state.dragStart.ty+(p.y-state.dragStart.y);scheduleDraw();}else if(state.pointers.size===2&&state.pinchStart){const pts=[...state.pointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};const world=screenToWorld(state.pinchStart.mid.x,state.pinchStart.mid.y);state.scale=Math.min(6e-13,Math.max(2e-17,state.pinchStart.scale*d/Math.max(1,state.pinchStart.distance)));state.tx=mid.x-world.x*state.scale;state.ty=mid.y-world.y*state.scale;scheduleDraw();}return;}const hit=nearestSystem(p.x,p.y,9);const next=hit?hit.id:null;if(next!==state.hover){state.hover=next;scheduleDraw();}if(hit)showTooltip(hit,p.x,p.y);else $('mapTooltip').hidden=true;});
+  canvas.addEventListener('pointermove',e=>{const p=pointerPos(e);if(state.pointers.has(e.pointerId)){state.pointers.set(e.pointerId,p);if(state.pointers.size===1&&state.dragging){state.tx=state.dragStart.tx+(p.x-state.dragStart.x)*0.72;state.ty=state.dragStart.ty+(p.y-state.dragStart.y)*0.72;clampMapView();scheduleDraw();}else if(state.pointers.size===2&&state.pinchStart){const pts=[...state.pointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};const world=screenToWorld(state.pinchStart.mid.x,state.pinchStart.mid.y);const ratio=d/Math.max(1,state.pinchStart.distance),gentle=Math.pow(ratio,0.38);state.scale=Math.min(6e-13,Math.max(2e-17,state.pinchStart.scale*gentle));state.tx=mid.x-world.x*state.scale;state.ty=mid.y-world.y*state.scale;clampMapView();scheduleDraw();}return;}const hit=nearestSystem(p.x,p.y,9);const next=hit?hit.id:null;if(next!==state.hover){state.hover=next;scheduleDraw();}if(hit)showTooltip(hit,p.x,p.y);else $('mapTooltip').hidden=true;});
   const endPointer=e=>{state.pointers.delete(e.pointerId);if(state.pointers.size===0){state.dragging=false;state.pinchStart=null;canvas.classList.remove('dragging');}else if(state.pointers.size===1){const p=[...state.pointers.values()][0];state.dragStart={...p,tx:state.tx,ty:state.ty};state.pinchStart=null;}};
   canvas.addEventListener('pointerup',e=>{const wasDrag=state.dragging&&state.dragStart&&Math.hypot(pointerPos(e).x-state.dragStart.x,pointerPos(e).y-state.dragStart.y)>4;endPointer(e);if(!wasDrag){const p=pointerPos(e),pilot=window.NBO_OPS?.hitRosterMarker?.(p.x,p.y);if(pilot){window.NBO_OPS?.focusRosterPilot?.(pilot.id);return;}const hit=nearestSystem(p.x,p.y,12);if(hit)selectSystem(hit,false);}});
   canvas.addEventListener('pointercancel',endPointer);
-  canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pointerPos(e);zoomAt(e.deltaY<0?1.18:1/1.18,p.x,p.y);},{passive:false});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pointerPos(e);zoomAt(e.deltaY<0?1.055:1/1.055,p.x,p.y);},{passive:false});
   canvas.addEventListener('pointerleave',()=>{if(!state.dragging){state.hover=null;$('mapTooltip').hidden=true;scheduleDraw();}});
-  $('searchButton').addEventListener('click',centreSearch);$('systemSearch').addEventListener('keydown',e=>{if(e.key==='Enter')centreSearch();});
+  $('searchButton').addEventListener('click',centreSearch);$('systemSearch').addEventListener('input',renderSystemSuggestions);$('systemSearch').addEventListener('focus',renderSystemSuggestions);$('systemSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){if(!$('systemSuggestions').hidden){const first=$('systemSuggestions').querySelector('button');if(first){first.click();return;}}centreSearch();}if(e.key==='Escape')$('systemSuggestions').hidden=true;});document.addEventListener('click',e=>{if(!e.target.closest('.search-block'))$('systemSuggestions').hidden=true;});
   $('mode2d').addEventListener('click',()=>setProjection('2d'));$('mode3d').addEventListener('click',()=>setProjection('3d'));
   $('fitButton').addEventListener('click',()=>setViewToFit());$('resetView').addEventListener('click',()=>setViewToFit());$('zoomIn').addEventListener('click',()=>zoomAt(1.35));$('zoomOut').addEventListener('click',()=>zoomAt(1/1.35));
-  $('centreSelected').addEventListener('click',()=>{const s=state.byId.get(state.selected);if(s)selectSystem(s,true);});
+  $('centreSelected').addEventListener('click',()=>{const s=state.byId.get(state.selected);if(s){selectSystem(s,true);clampMapView();scheduleDraw();}});$('centreMap').addEventListener('click',centreMap);
   $('setOrigin').addEventListener('click',()=>{if(state.selected){state.originId=state.selected;recalculateRange();}});
   $('shipClass').addEventListener('change',recalculateRange);
   $('jdcSlider').addEventListener('input',recalculateRange);
