@@ -12,10 +12,10 @@ function safeInt(v,min,max){const n=Number(v);return Number.isInteger(n)&&n>=min
 async function stateGet(db,key){const r=await db.prepare("SELECT value FROM collector_state WHERE key=?").bind(key).first();return r?.value??null;}
 async function stateSet(db,key,value){await db.prepare("INSERT INTO collector_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(key,String(value),Date.now()).run();}
 async function r2z2Json(url){const r=await fetch(url,{headers:{"Accept":"application/json","User-Agent":USER_AGENT}});if(r.status===404)return {notFound:true};if(r.status===429)throw new Error("R2Z2 rate limited the collector; pause collection and review API guidance.");if(!r.ok)throw new Error("R2Z2 HTTP "+r.status);return {data:await r.json()};}
-async function storeKillmail(db,doc,sequence){
+async function storeKillmail(db,doc,sequence,source="R2Z2"){
   const k=doc?.killmail||doc;if(!k?.killmail_id||!k?.killmail_time||!k?.solar_system_id)return false;
   const attackers=Array.isArray(k.attackers)?k.attackers:[],victim=k.victim||{},zkb=doc.zkb||k.zkb||{};
-  const r=await db.prepare("INSERT OR IGNORE INTO killmails(killmail_id,killmail_hash,sequence_id,killmail_time,solar_system_id,victim_character_id,victim_corporation_id,victim_alliance_id,victim_ship_type_id,total_value,attacker_count,attackers_json,raw_json,source,ingested_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'R2Z2',?)").bind(Number(k.killmail_id),String(doc.hash||""),sequence,String(k.killmail_time),Number(k.solar_system_id),victim.character_id||null,victim.corporation_id||null,victim.alliance_id||null,victim.ship_type_id||null,Number(zkb.totalValue||0),attackers.length,JSON.stringify(attackers),JSON.stringify(k),Date.now()).run();
+  const r=await db.prepare("INSERT OR IGNORE INTO killmails(killmail_id,killmail_hash,sequence_id,killmail_time,solar_system_id,victim_character_id,victim_corporation_id,victim_alliance_id,victim_ship_type_id,total_value,attacker_count,attackers_json,raw_json,source,ingested_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(Number(k.killmail_id),String(doc.hash||""),sequence,String(k.killmail_time),Number(k.solar_system_id),victim.character_id||null,victim.corporation_id||null,victim.alliance_id||null,victim.ship_type_id||null,Number(zkb.totalValue||0),attackers.length,JSON.stringify(attackers),JSON.stringify(k),source,Date.now()).run();
   return Number(r.meta?.changes||0)>0;
 }
 async function collectR2Z2(env){
@@ -25,6 +25,70 @@ async function collectR2Z2(env){
   for(let i=0;i<30;i++){const next=seq+1,packet=await r2z2Json("https://r2z2.zkillboard.com/ephemeral/"+next+".json");if(packet.notFound)break;if(await storeKillmail(db,packet.data,next))stored++;seq=next;read++;await stateSet(db,"r2z2_sequence",seq);}
   await stateSet(db,"r2z2_last_poll",Date.now());return {read,stored,sequence:seq,bootstrapped};
 }
+
+function utcArchiveDate(daysAgo=0){return new Date(Date.now()-daysAgo*86400000).toISOString().slice(0,10).replace(/-/g,"");}
+function shiftArchiveDate(value,days=1){const y=Number(value.slice(0,4)),m=Number(value.slice(4,6))-1,d=Number(value.slice(6,8));return new Date(Date.UTC(y,m,d+days)).toISOString().slice(0,10).replace(/-/g,"");}
+function archiveEntries(data){
+  const list=Array.isArray(data)?data:(Array.isArray(data?.killmails)?data.killmails:Array.isArray(data?.data)?data.data:null);
+  if(list)return list.map(x=>({id:Number(x.killmail_id||x.killID||x.id),hash:String(x.hash||x.killmail_hash||x.zkb?.hash||"")})).filter(x=>Number.isSafeInteger(x.id)&&x.id>0&&/^[a-f0-9]{40}$/i.test(x.hash));
+  if(data&&typeof data==="object")return Object.entries(data).map(([id,value])=>({id:Number(id),hash:String(typeof value==="string"?value:value?.hash||value?.killmail_hash||"")})).filter(x=>Number.isSafeInteger(x.id)&&x.id>0&&/^[a-f0-9]{40}$/i.test(x.hash));
+  return [];
+}
+async function processArchiveQueue(env,limit=10){
+  const db=env.DB,backoff=Number(await stateGet(db,"archive_backoff_until")||0);
+  if(Date.now()<backoff)return {processed:0,remainingBackoffMs:backoff-Date.now()};
+  const pending=await db.prepare("SELECT killmail_id,killmail_hash,archive_date,attempts FROM archive_queue WHERE status='PENDING' ORDER BY archive_date,killmail_id LIMIT ?").bind(limit).all();
+  let processed=0,missing=0,failed=0,throttled=false;
+  const rows=pending.results||[];
+  for(let i=0;i<rows.length;i+=3){
+    const group=rows.slice(i,i+3);
+    const results=await Promise.all(group.map(async row=>{
+      try{
+        const r=await fetch("https://esi.evetech.net/latest/killmails/"+row.killmail_id+"/"+row.killmail_hash+"/",{headers:{"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":"2026-12-14"}});
+        if(r.status===420||r.status===429){const retry=Math.max(60,Number(r.headers.get("Retry-After")||60));await stateSet(db,"archive_backoff_until",Date.now()+retry*1000);return {kind:"throttled"};}
+        if(r.status===404){await db.prepare("UPDATE archive_queue SET status='MISSING',processed_at=? WHERE killmail_id=?").bind(Date.now(),row.killmail_id).run();return {kind:"missing"};}
+        if(!r.ok)throw new Error("ESI killmail HTTP "+r.status);
+        const killmail=await r.json();
+        if(Number(killmail.killmail_id)!==Number(row.killmail_id))throw new Error("ESI killmail ID mismatch");
+        await storeKillmail(db,{killmail,hash:row.killmail_hash},null,"R2Z2 archive");
+        await db.prepare("UPDATE archive_queue SET status='IMPORTED',processed_at=?,last_error=NULL WHERE killmail_id=?").bind(Date.now(),row.killmail_id).run();
+        return {kind:"processed"};
+      }catch(e){
+        const attempts=Number(row.attempts||0)+1,status=attempts>=5?"FAILED":"PENDING";
+        await db.prepare("UPDATE archive_queue SET attempts=?,status=?,last_error=?,processed_at=? WHERE killmail_id=?").bind(attempts,status,String(e?.message||e).slice(0,300),Date.now(),row.killmail_id).run();
+        return {kind:status==="FAILED"?"failed":"retry"};
+      }
+    }));
+    for(const result of results){if(result.kind==="processed")processed++;else if(result.kind==="missing")missing++;else if(result.kind==="failed")failed++;else if(result.kind==="throttled")throttled=true;}
+    if(throttled)break;
+  }
+  await stateSet(db,"archive_last_batch",Date.now());
+  return {processed,missing,failed,throttled,checked:rows.length};
+}
+async function collectArchive(env){
+  const db=env.DB;
+  let next=await stateGet(db,"archive_next_date");
+  if(!next){next=utcArchiveDate(90);await stateSet(db,"archive_next_date",next);}
+  const yesterday=utcArchiveDate(1);
+  let indexed=0,indexedDate=null,missingDate=null;
+  if(next<=yesterday){
+    const packet=await r2z2Json("https://r2z2.zkillboard.com/history/"+next+".json");
+    if(packet.notFound){missingDate=next;await stateSet(db,"archive_last_missing_date",next);}
+    else{
+      const entries=archiveEntries(packet.data);
+      for(let i=0;i<entries.length;i+=100){
+        const batch=entries.slice(i,i+100).map(x=>db.prepare("INSERT OR IGNORE INTO archive_queue(killmail_id,killmail_hash,archive_date,status,attempts,indexed_at) VALUES(?,?,?,'PENDING',0,?)").bind(x.id,x.hash,next,Date.now()));
+        if(batch.length)await db.batch(batch);
+      }
+      indexed=entries.length;indexedDate=next;await stateSet(db,"archive_indexed_through",next);await stateSet(db,"archive_last_index_count",indexed);
+    }
+    await stateSet(db,"archive_next_date",shiftArchiveDate(next,1));
+  }
+  const batch=await processArchiveQueue(env,10);
+  await stateSet(db,"archive_last_poll",Date.now());
+  return {indexed,indexedDate,missingDate,...batch};
+}
+
 async function collectEsi(env){
   const headers={"Accept":"application/json","User-Agent":USER_AGENT,"X-Compatibility-Date":"2026-12-14"},base="https://esi.evetech.net/latest";
   const [kills,jumps,sov,status]=await Promise.all([fetch(base+"/universe/system_kills/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI kills HTTP "+r.status);return r.json();}),fetch(base+"/universe/system_jumps/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI jumps HTTP "+r.status);return r.json();}),fetch(base+"/sovereignty/map/",{headers}).then(r=>r.ok?r.json():[]),fetch(base+"/status/",{headers}).then(r=>r.ok?r.json():null)]);
@@ -74,7 +138,7 @@ async function reportsApi(request,env){
 async function route(request,env){
   const url=new URL(request.url),path=url.pathname;if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(request)});
   if(path==="/api/v1/health")return response(request,{ok:true,version:VERSION,service:"nbo-intelligence",now:Date.now()});
-  if(path==="/api/v1/summary"){const [count,latest,systems,seq,esi]=await Promise.all([env.DB.prepare("SELECT COUNT(*) AS n FROM killmails").first(),env.DB.prepare("SELECT MAX(killmail_time) AS t FROM killmails").first(),env.DB.prepare("SELECT COUNT(DISTINCT solar_system_id) AS n FROM killmails").first(),stateGet(env.DB,"r2z2_sequence"),stateGet(env.DB,"esi_last_sample")]);const rows=await env.DB.prepare("SELECT raw_json FROM killmails ORDER BY killmail_time DESC LIMIT 300").all();const lastPoll=await stateGet(env.DB,"r2z2_last_poll"),serverRaw=await stateGet(env.DB,"eve_server_status");let serverStatus=null;try{serverStatus=serverRaw?JSON.parse(serverRaw):null;}catch(_){}return response(request,{ok:true,version:VERSION,serverStatus,killmailCount:Number(count?.n||0),uniqueSystems:Number(systems?.n||0),latestKillmailAt:latest?.t||null,collector:{r2z2Sequence:seq?Number(seq):null,lastPoll:lastPoll?Number(lastPoll):null},esiSampledAt:esi?Number(esi):null,killmails:(rows.results||[]).map(r=>JSON.parse(r.raw_json))});}
+  if(path==="/api/v1/summary"){const [count,latest,systems,seq,esi,pending,imported,failed,archiveDate,archiveThrough,archivePoll,lastError]=await Promise.all([env.DB.prepare("SELECT COUNT(*) AS n FROM killmails").first(),env.DB.prepare("SELECT MAX(killmail_time) AS t FROM killmails").first(),env.DB.prepare("SELECT COUNT(DISTINCT solar_system_id) AS n FROM killmails").first(),stateGet(env.DB,"r2z2_sequence"),stateGet(env.DB,"esi_last_sample"),env.DB.prepare("SELECT COUNT(*) AS n FROM archive_queue WHERE status='PENDING'").first(),env.DB.prepare("SELECT COUNT(*) AS n FROM archive_queue WHERE status='IMPORTED'").first(),env.DB.prepare("SELECT COUNT(*) AS n FROM archive_queue WHERE status='FAILED'").first(),stateGet(env.DB,"archive_next_date"),stateGet(env.DB,"archive_indexed_through"),stateGet(env.DB,"archive_last_poll"),stateGet(env.DB,"last_error")]);const rows=await env.DB.prepare("SELECT raw_json FROM killmails ORDER BY killmail_time DESC LIMIT 300").all();const lastPoll=await stateGet(env.DB,"r2z2_last_poll"),serverRaw=await stateGet(env.DB,"eve_server_status");let serverStatus=null;try{serverStatus=serverRaw?JSON.parse(serverRaw):null;}catch(_){}return response(request,{ok:true,version:VERSION,serverStatus,killmailCount:Number(count?.n||0),uniqueSystems:Number(systems?.n||0),latestKillmailAt:latest?.t||null,collector:{r2z2Sequence:seq?Number(seq):null,lastPoll:lastPoll?Number(lastPoll):null,lastError:lastError||null,archive:{nextDate:archiveDate||null,indexedThrough:archiveThrough||null,lastPoll:archivePoll?Number(archivePoll):null,pending:Number(pending?.n||0),imported:Number(imported?.n||0),failed:Number(failed?.n||0)}},esiSampledAt:esi?Number(esi):null,killmails:(rows.results||[]).map(r=>JSON.parse(r.raw_json))});}
   if(path==="/api/v1/esi"){const row=await env.DB.prepare("SELECT MAX(sampled_at) AS sampled_at FROM esi_snapshots").first(),sampledAt=Number(row?.sampled_at||0);if(!sampledAt)return response(request,{sampledAt:null,kills:[],jumps:[],sov:[]});const rows=await env.DB.prepare("SELECT system_id,npc_kills,ship_kills,pod_kills,ship_jumps,alliance_id FROM esi_snapshots WHERE sampled_at=?").bind(sampledAt).all(),all=rows.results||[];return response(request,{sampledAt,kills:all.map(r=>({system_id:r.system_id,npc_kills:r.npc_kills,ship_kills:r.ship_kills,pod_kills:r.pod_kills})),jumps:all.map(r=>({system_id:r.system_id,ship_jumps:r.ship_jumps})),sov:all.filter(r=>r.alliance_id).map(r=>({system_id:r.system_id,alliance_id:r.alliance_id}))});}
   if(path==="/api/v1/history"){const rows=await env.DB.prepare("WITH chosen AS (SELECT DISTINCT sampled_at FROM esi_snapshots ORDER BY sampled_at DESC LIMIT 168), ranked AS (SELECT system_id,sampled_at,npc_kills,ship_kills,pod_kills,ship_jumps,ROW_NUMBER() OVER(PARTITION BY sampled_at ORDER BY npc_kills+ship_kills+pod_kills DESC) AS rk_k,ROW_NUMBER() OVER(PARTITION BY sampled_at ORDER BY ship_jumps DESC) AS rk_j FROM esi_snapshots WHERE sampled_at IN (SELECT sampled_at FROM chosen)) SELECT sampled_at,system_id,npc_kills,ship_kills,pod_kills,ship_jumps,rk_k,rk_j FROM ranked WHERE rk_k<=150 OR rk_j<=150 ORDER BY sampled_at").all();const samples=new Map();for(const r of rows.results||[]){let s=samples.get(r.sampled_at);if(!s){s={hour:new Date(r.sampled_at).toISOString().slice(0,13),recordedAt:r.sampled_at,kills:[],jumps:[]};samples.set(r.sampled_at,s);}if(r.rk_k<=150)s.kills.push([r.system_id,r.npc_kills,r.ship_kills,r.pod_kills]);if(r.rk_j<=150)s.jumps.push([r.system_id,r.ship_jumps]);}return response(request,{history:[...samples.values()]});}
   if(path==="/api/v1/intelligence")return response(request,await buildIntelligence(env.DB));
@@ -83,5 +147,5 @@ async function route(request,env){
 }
 export default {
   async fetch(request,env){try{return await route(request,env);}catch(e){return response(request,{error:"internal_error",message:String(e?.message||e)},500);}},
-  async scheduled(controller,env,ctx){const job=controller.cron==="0 * * * *"?collectEsi(env):collectR2Z2(env);ctx.waitUntil(job.catch(async e=>stateSet(env.DB,"last_error",String(e?.message||e))));}
+  async scheduled(controller,env,ctx){const job=controller.cron==="0 * * * *"?collectEsi(env):controller.cron==="*/5 * * * *"?collectArchive(env):collectR2Z2(env);ctx.waitUntil(job.catch(async e=>{await stateSet(env.DB,"last_error",String(e?.message||e));if(controller.cron==="*/5 * * * *")await stateSet(env.DB,"archive_last_error",String(e?.message||e));}));}
 };
