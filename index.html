@@ -2486,16 +2486,32 @@ async function loadPilotProfile(){
 }
 $('loadPilotProfile')?.addEventListener('click',loadPilotProfile);
 
+let counterHullCatalog=null,counterHullCatalogPromise=null;
+async function loadCounterHullCatalog(){
+ if(counterHullCatalog)return counterHullCatalog;if(counterHullCatalogPromise)return counterHullCatalogPromise;
+ counterHullCatalogPromise=(async()=>{
+  const base='https://esi.evetech.net/latest';
+  const cat=await fetch(base+'/universe/categories/6/?datasource=tranquility');if(!cat.ok)throw new Error('ESI ship category HTTP '+cat.status);
+  const category=await cat.json(),groups=await Promise.all((category.groups||[]).map(async id=>{try{const r=await fetch(base+'/universe/groups/'+id+'/?datasource=tranquility');return r.ok?await r.json():null;}catch(_){return null;}}));
+  const entries=groups.filter(g=>g?.published!==false).flatMap(g=>(g?.types||[]).map(id=>({id:Number(id),group:g.name||'Ship hull'})));
+  const results=[];let cursor=0;
+  async function worker(){while(cursor<entries.length){const item=entries[cursor++];try{const r=await fetch(base+'/universe/types/'+item.id+'/?datasource=tranquility');if(!r.ok)return;const t=await r.json();if(t.published!==false&&t.name)results.push({id:item.id,name:t.name,group:item.group});}catch(_){}}}
+  await Promise.all(Array.from({length:10},worker));counterHullCatalog=results.sort((a,b)=>a.name.localeCompare(b.name));return counterHullCatalog;
+ })().catch(e=>{counterHullCatalogPromise=null;throw e;});return counterHullCatalogPromise;
+}
 async function searchCounterShips(){
- const input=$('counterShipSearch'),host=$('counterShipSuggestions'),q=input.value.trim();if(q.length<2){host.hidden=true;return;}
- host.hidden=false;host.textContent='Searching ship types…';
- try{const r=await fetch('https://esi.evetech.net/latest/universe/ids/?datasource=tranquility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([q])});if(!r.ok)throw new Error('ESI name resolution HTTP '+r.status);const data=await r.json(),ids=(data.inventory_types||[]).map(x=>x.id),items=[];
-  for(const id of ids){try{const t=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility').then(x=>{if(!x.ok)throw new Error('type lookup '+x.status);return x.json();});const g=await fetch('https://esi.evetech.net/latest/universe/groups/'+t.group_id+'/?datasource=tranquility').then(x=>{if(!x.ok)throw new Error('group lookup '+x.status);return x.json();});if(g.category_id===6)items.push({id:Number(id),name:t.name});}catch(_){}if(items.length>=10)break;}
-  host.replaceChildren();for(const item of items){const b=document.createElement('button');b.type='button';b.className='system-suggestion';b.textContent=item.name;b.addEventListener('click',()=>{counterHull=item;$('counterShipSearch').value=item.name;host.hidden=true;});host.append(b);}if(!items.length)host.textContent='NO EXACT SHIP HULL MATCH — enter the full hull name.';
- }catch(e){host.textContent='Ship search unavailable: '+e.message;}
+ const input=$('counterShipSearch'),host=$('counterShipSuggestions'),q=input.value.trim().toLowerCase();if(q.length<2){host.hidden=true;return;}
+ host.hidden=false;host.textContent='Loading ship catalogue and filtering hull types…';
+ try{
+  const catalog=await loadCounterHullCatalog();if(input.value.trim().toLowerCase()!==q)return;
+  const matches=catalog.filter(x=>x.name.toLowerCase().includes(q)||x.group.toLowerCase().includes(q)).sort((a,b)=>{const ap=a.name.toLowerCase().startsWith(q)?0:1,bp=b.name.toLowerCase().startsWith(q)?0:1;return ap-bp||a.name.localeCompare(b.name);}).slice(0,30);
+  host.replaceChildren();if(!matches.length){host.textContent='NO SHIP TYPES MATCH — try a hull name or class such as frigate, cruiser, battleship, assault frigate, logistics.';return;}
+  for(const item of matches){const b=document.createElement('button');b.type='button';b.className='system-suggestion';const name=document.createElement('strong');name.textContent=item.name;const group=document.createElement('small');group.textContent=item.group;b.append(name,group);b.addEventListener('click',()=>{counterHull=item;input.value=item.name;host.hidden=true;});host.append(b);}
+ }catch(e){host.textContent='Ship catalogue unavailable: '+e.message;}
 }
 let counterSearchTimer=null;
-$('counterShipSearch')?.addEventListener('input',()=>{clearTimeout(counterSearchTimer);counterSearchTimer=setTimeout(searchCounterShips,350);});
+$('counterShipSearch')?.addEventListener('input',()=>{counterHull=null;clearTimeout(counterSearchTimer);counterSearchTimer=setTimeout(searchCounterShips,250);});
+$('counterShipSearch')?.addEventListener('focus',()=>{if($('counterShipSearch').value.trim().length>=2)searchCounterShips();});
 async function typeDetails(id){const r=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility');if(!r.ok)throw new Error('ESI ship dogma HTTP '+r.status);return r.json();}
 function dogmaBrief(type){const attrs=type.dogma_attributes||[],get=id=>attrs.find(x=>Number(x.attribute_id)===id)?.value;const fields=[[37,'Max velocity','m/s'],[263,'Shield HP',''],[265,'Armour HP',''],[9,'Structure HP',''],[552,'Signature radius','m'],[283,'Drone capacity','m³']];return fields.map(([id,label,unit])=>{const v=get(id);return v===undefined?null:label+': '+Number(v).toFixed(1)+' '+unit;}).filter(Boolean);}
 async function buildCounterFit(){
