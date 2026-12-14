@@ -910,6 +910,10 @@ body.aegis-mode-hunt .ops-dock.collapsed .dock-expand:not([hidden]){display:flex
 body.aegis-mode-hunt .ops-dock.collapsed .ops-dock-content,body.aegis-mode-hunt .ops-dock.collapsed .ops-dock-head{display:none!important}
  .ops-dock.collapsed .dock-expand:after{content:'OPEN COMMAND PANEL';font:8px var(--mono);letter-spacing:.16em;color:#a5d5d0}
 }
+
+.system-suggestions{position:absolute;z-index:80;left:0;right:0;top:calc(100% + 3px);max-height:220px;overflow:auto;border:1px solid #385773;border-radius:5px;background:#081622f7;box-shadow:0 14px 34px #000b}
+.system-suggestions[hidden]{display:none}.system-suggestion{display:flex;width:100%;flex-direction:column;gap:3px;padding:8px 9px;border:0;border-bottom:1px solid #1c3547;background:transparent;color:#d8e6eb;text-align:left;cursor:pointer}.system-suggestion strong{font:600 10px var(--mono)}.system-suggestion small{font:8px var(--mono);color:#83a6b6}.system-suggestion:hover{background:#173448}
+#opsIntel .ops-grid label{position:relative}.intel-system-suggestions{top:100%}.intel-analysis-tools{margin-top:14px;padding-top:10px;border-top:1px solid #223943}.intel-analysis-tools .ops-section-title{margin-top:8px}.system-heatmap{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-top:8px}.heat-cell{height:24px;display:flex;align-items:center;justify-content:center;border:1px solid #29444c;background:#10232b;color:#9bb9bf;font:7px var(--mono);border-radius:2px}.heat-cell[data-level="1"]{background:#163b3b}.heat-cell[data-level="2"]{background:#20594d}.heat-cell[data-level="3"]{background:#8b5b2b}.heat-cell[data-level="4"]{background:#963f48}.fitting-wheel{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:7px}.fit-slot-group{padding:8px;border:1px solid #2b4750;background:#0b1921;min-width:0}.fit-slot-group h4{margin:0 0 6px;color:#8ed2c6;font:8px var(--mono);letter-spacing:.12em}.fit-slot-group ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.fit-slot-group li{font:8px var(--mono);color:#b7cbd0;overflow-wrap:anywhere}.fit-slot-group li small{color:#6f8995}.intel-analysis-tools .ops-result{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -2400,6 +2404,70 @@ const inspector=document.querySelector('.dock-system-inspector'),layout=$('mapLa
   $('loadIntelReports')?.addEventListener('click',loadPrivateReports);
   if(apiUrl()){refreshBackendIntelligence();setInterval(refreshBackendIntelligence,60000);}
 
+})();
+</script>
+
+
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const ops=()=>window.NBO_OPS?.opsData||{};
+const nbo=()=>window.NBO?.state||{};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cache=new Map();
+async function typeName(id){id=Number(id);if(!id)return 'Unknown type';if(cache.has(id))return cache.get(id);try{const r=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility');if(!r.ok)throw 0;const j=await r.json();cache.set(id,j.name||('Type '+id));return j.name||('Type '+id);}catch(_){return 'Type '+id;}}
+async function resolveNames(ids){const unique=[...new Set(ids.map(Number).filter(Boolean))].slice(0,50);if(!unique.length)return {};try{const r=await fetch('https://esi.evetech.net/latest/universe/names/?datasource=tranquility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(unique)});if(!r.ok)return {};const a=await r.json();return Object.fromEntries(a.map(x=>[Number(x.id),x.name]));}catch(_){return {};}}
+function systemMatches(q){const st=nbo(),systems=st.systems||[];q=q.trim().toLowerCase();if(!q)return [];return systems.filter(x=>x.name.toLowerCase().includes(q)||(st.regions?.get?.(x.regionId)||'').toLowerCase().includes(q)).sort((a,b)=>(a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1)||a.name.localeCompare(b.name)).slice(0,12);}
+function bindSystemSearch(inputId,hostId){const input=$(inputId),host=$(hostId);if(!input||!host)return;const render=()=>{const q=input.value.trim();host.replaceChildren();if(!q){host.hidden=true;return;}const matches=systemMatches(q);if(!matches.length){const e=document.createElement('div');e.className='system-suggestion-empty';e.textContent='NO MATCHING SYSTEMS';host.append(e);}for(const sys of matches){const b=document.createElement('button');b.type='button';b.className='system-suggestion';b.setAttribute('role','option');const nm=document.createElement('strong'),rg=document.createElement('small');nm.textContent=sys.name;rg.textContent=nbo().regions?.get?.(sys.regionId)||'Unknown region';b.append(nm,rg);b.addEventListener('click',()=>{input.value=sys.name;host.hidden=true;window.NBO?.selectSystem?.(sys.id,true);window.NBO_OPS?.onSystemSelected?.(sys);});host.append(b);}host.hidden=false;};input.addEventListener('input',render);input.addEventListener('focus',render);input.addEventListener('keydown',e=>{if(e.key==='Escape')host.hidden=true;if(e.key==='Enter'){const b=host.querySelector('button');if(b){e.preventDefault();b.click();}}});document.addEventListener('click',e=>{if(!host.parentElement?.contains(e.target))host.hidden=true;});}
+bindSystemSearch('intelSystem','intelSystemSuggestions');
+let pilot=null,pilotLosses=[],shipNames={};
+async function buildSystemProfile(){
+ const input=$('intelSystem').value.trim(),st=nbo(),sys=(st.systems||[]).find(x=>x.name.toLowerCase()===input.toLowerCase())||(st.byId?.get?.(Number(st.selected)));const out=$('systemProfileResult'),heat=$('systemHeatmap');
+ if(!sys){out.textContent='Choose a system from the suggestions first.';return;}
+ out.textContent='Building profile from available public killmails and ESI…';heat.replaceChildren();
+ const feed=ops().zkillFeed||[],kills=feed.filter(k=>Number(k.solar_system_id)===Number(sys.id)),esi=ops().intel||{},k=esi.kills?.find(x=>Number(x.system_id)===Number(sys.id))||{},j=esi.jumps?.find(x=>Number(x.system_id)===Number(sys.id))||{};
+ const pilotCounts=new Map(),shipCounts=new Map(),hours=Array(24).fill(0),orgCounts=new Map();
+ for(const km of kills){const h=new Date(km.killmail_time).getUTCHours();if(Number.isFinite(h))hours[h]++;for(const a of km.attackers||[]){if(a.character_id)pilotCounts.set(Number(a.character_id),(pilotCounts.get(Number(a.character_id))||0)+1);if(a.ship_type_id)shipCounts.set(Number(a.ship_type_id),(shipCounts.get(Number(a.ship_type_id))||0)+1);const org=Number(a.alliance_id||a.corporation_id||0);if(org)orgCounts.set(org,(orgCounts.get(org)||0)+1);}}
+ const names=await resolveNames([...pilotCounts.keys()].sort((a,b)=>pilotCounts.get(b)-pilotCounts.get(a)).slice(0,15));
+ const ships=await Promise.all([...shipCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(async([id,count])=>({name:await typeName(id),count})));
+ const heatMax=Math.max(1,...hours);hours.forEach((v,h)=>{const c=document.createElement('div');c.className='heat-cell';c.dataset.level=v===0?'0':v/heatMax>.75?'4':v/heatMax>.5?'3':v/heatMax>.25?'2':'1';c.title=String(h).padStart(2,'0')+':00 UTC · '+v+' killmails';c.textContent=String(h).padStart(2,'0');heat.append(c);});
+ const kills24=k.ship_kills??0,pods24=k.pod_kills??0,npc=k.npc_kills??0,jumps=j.ship_jumps??0;
+ const threat=Math.max(0,Math.min(100,Math.round(Math.min(40,kills24*2)+Math.min(25,pods24*5)+Math.min(20,kills.length*2)+Math.min(15,pilotCounts.size))));
+ const topPilots=[...pilotCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([id,count])=>(names[id]||('Character '+id))+' ('+count+' attacker appearances)');
+ const topShips=ships.map(x=>x.name+' ×'+x.count);
+ const sample=kills.length,confidence=sample>=20?'MEDIUM · killmail sample':sample>=5?'LOW · sparse killmail sample':'VERY LOW · limited sample';
+ out.textContent=sys.name+' / '+(st.regions?.get?.(sys.regionId)||'Unknown region')+'\nDANGER INDEX '+threat+'/100 · heuristic, not a safety guarantee\nESI LAST HOUR: '+kills24+' ship kills · '+pods24+' pod kills · '+npc+' NPC kills · '+jumps+' jumps\nPUBLIC KILLMAIL SAMPLE: '+sample+' records currently available in the browser cache\nRECENTLY OBSERVED PILOTS: '+(topPilots.join(', ')||'No character IDs in the available sample')+'\nCOMMON ATTACKER HULLS: '+(topShips.join(', ')||'No hull data in the available sample')+'\nCONFIDENCE: '+confidence+'\nIMPORTANT: pilot appearances indicate killmail activity, not confirmed current presence. ESI metrics are system-wide hourly aggregates.';
+}
+$('buildSystemProfile')?.addEventListener('click',buildSystemProfile);
+async function searchPilots(){
+ const input=$('pilotIntelSearch'),host=$('pilotSuggestions'),q=input.value.trim();if(q.length<2){host.hidden=true;return;}
+ host.hidden=false;host.textContent='Searching EVE characters…';
+ try{const r=await fetch('https://esi.evetech.net/latest/search/?categories=character&search='+encodeURIComponent(q)+'&strict=false&datasource=tranquility');if(!r.ok)throw new Error('ESI search HTTP '+r.status);const data=await r.json(),ids=data.character||[],names=await resolveNames(ids);host.replaceChildren();for(const id of ids.slice(0,10)){const b=document.createElement('button');b.type='button';b.className='system-suggestion';b.textContent=names[id]||('Character '+id);b.addEventListener('click',()=>{pilot={id:Number(id),name:names[id]||('Character '+id)};input.value=pilot.name;host.hidden=true;$('pilotProfileResult').textContent='Selected '+pilot.name+'. Load public solo losses to inspect historical ships and fittings.';});host.append(b);}if(!ids.length)host.textContent='NO CHARACTER MATCHES';}catch(e){host.textContent='EVE character search unavailable: '+e.message;}
+}
+let pilotSearchTimer=null;
+$('pilotIntelSearch')?.addEventListener('input',()=>{clearTimeout(pilotSearchTimer);pilotSearchTimer=setTimeout(searchPilots,350);});
+$('pilotIntelSearch')?.addEventListener('focus',searchPilots);
+function slotGroup(flag){const f=Number(flag);if(f>=27&&f<=34)return 'HIGH';if(f>=19&&f<=26)return 'MED';if(f>=11&&f<=18)return 'LOW';if(f>=92&&f<=99)return 'RIG';if(f>=125&&f<=132)return 'SUBSYSTEM';return 'OTHER / CARGO';}
+async function loadPilotProfile(){
+ if(!pilot){$('pilotProfileResult').textContent='Search and select an EVE character first.';return;}
+ const out=$('pilotProfileResult'),wheel=$('fittingWheel'),counter=$('counterFitResult');out.textContent='Loading public solo losses…';wheel.hidden=true;counter.hidden=true;
+ try{
+  const r=await fetch('https://zkillboard.com/api/losses/solo/characterID/'+pilot.id+'/',{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('zKillboard HTTP '+r.status);const raw=await r.json();pilotLosses=(Array.isArray(raw)?raw:[]).filter(k=>k.zkb?.solo&&k.victim?.ship_type_id);if(!pilotLosses.length){out.textContent='No public solo losses returned for '+pilot.name+'. This is not evidence that the pilot has never lost a ship.';return;}
+  const filter=$('pilotShipFilter').value.trim().toLowerCase();const types=[...new Set(pilotLosses.map(k=>Number(k.victim.ship_type_id)))];const typeNames=await Promise.all(types.map(async id=>[id,await typeName(id)]));shipNames=Object.fromEntries(typeNames);
+  const matches=pilotLosses.filter(k=>!filter||String(shipNames[k.victim.ship_type_id]||'').toLowerCase().includes(filter));
+  out.textContent=pilot.name+' · '+pilotLosses.length+' public solo losses · '+matches.length+' match ship filter\nShips lost: '+[...new Set(pilotLosses.map(k=>shipNames[k.victim.ship_type_id]||'Type '+k.victim.ship_type_id))].join(', ')+'\nOnly solo-labelled loss records are included. zKillboard coverage and public submissions are incomplete.';
+  if(!matches.length){wheel.hidden=true;counter.hidden=false;counter.textContent='No solo losses match that ship filter.';return;}
+  const latest=matches[0],items=latest.victim.items||[],groups={HIGH:[],MED:[],LOW:[],RIG:[],SUBSYSTEM:[], 'OTHER / CARGO':[]};
+  for(const item of items){const name=await typeName(item.type_id);groups[slotGroup(item.flag)].push(name+(item.quantity_dropped||item.quantity_destroyed?' ×'+((item.quantity_dropped||0)+(item.quantity_destroyed||0)):''));}
+  wheel.replaceChildren();for(const key of ['HIGH','MED','LOW','RIG','SUBSYSTEM','OTHER / CARGO']){const card=document.createElement('section');card.className='fit-slot-group';const h=document.createElement('h4');h.textContent=key+' SLOTS';const ul=document.createElement('ul');(groups[key].length?groups[key]:['No recorded items']).forEach(v=>{const li=document.createElement('li');li.textContent=v;ul.append(li);});card.append(h,ul);wheel.append(card);}wheel.hidden=false;
+  const opponents=new Map();for(const km of pilotLosses){for(const a of km.attackers||[]){if(a.ship_type_id){const id=Number(a.ship_type_id);opponents.set(id,(opponents.get(id)||0)+1);}}}
+  const ranked=[...opponents.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),oppNames=await Promise.all(ranked.map(async([id,count])=>({id,name:await typeName(id),count})));
+  counter.hidden=false;counter.textContent='COUNTER-FIT INTELLIGENCE · '+(shipNames[latest.victim.ship_type_id]||'Selected hull')+'\nMOST FREQUENT SOLO-LOSS OPPONENT HULLS:\n'+(oppNames.map(x=>x.name+' · '+x.count+' appearances').join('\n')||'No attacker hull data')+'\n\nFIT POLICY: T2 modules as the baseline; faction upgrades limited to tank and electronic warfare. No Deadspace, Officer or storyline modules.\n\nWIN / LOSS ESTIMATE: NOT YET CALIBRATED. These records show what defeated this pilot, not the outcome of a proposed counter-hull duel. A percentage would be fabricated without matched solo matchup outcomes and hull/module dogma calculations. The historic fit shown above is the latest matching solo loss, reconstructed from dropped/destroyed items; it is not a confirmed current fit.';
+ }catch(e){out.textContent='Could not load public pilot history: '+e.message+'. zKillboard may be rate-limiting or unavailable.';}
+}
+$('loadPilotProfile')?.addEventListener('click',loadPilotProfile);
+$('pilotShipFilter')?.addEventListener('input',()=>{if(pilot&&pilotLosses.length)loadPilotProfile();});
+const logo=document.querySelector('.northerners-logo');logo?.addEventListener('error',()=>{logo.style.display='none';const f=document.querySelector('.brand-fallback');if(f)f.style.display='grid';});
 })();
 </script>
 
