@@ -34,7 +34,7 @@ function archiveEntries(data){
   if(data&&typeof data==="object")return Object.entries(data).map(([id,value])=>({id:Number(id),hash:String(typeof value==="string"?value:value?.hash||value?.killmail_hash||"")})).filter(x=>Number.isSafeInteger(x.id)&&x.id>0&&/^[a-f0-9]{40}$/i.test(x.hash));
   return [];
 }
-async function processArchiveQueue(env,limit=10){
+async function processArchiveQueue(env,limit=30){
   const db=env.DB,backoff=Number(await stateGet(db,"archive_backoff_until")||0);
   if(Date.now()<backoff)return {processed:0,remainingBackoffMs:backoff-Date.now()};
   const pending=await db.prepare("SELECT killmail_id,killmail_hash,archive_date,attempts FROM archive_queue WHERE status='PENDING' ORDER BY archive_date,killmail_id LIMIT ?").bind(limit).all();
@@ -147,5 +147,5 @@ async function route(request,env){
 }
 export default {
   async fetch(request,env){try{return await route(request,env);}catch(e){return response(request,{error:"internal_error",message:String(e?.message||e)},500);}},
-  async scheduled(controller,env,ctx){const job=controller.cron==="0 * * * *"?collectEsi(env):controller.cron==="*/5 * * * *"?collectArchive(env):collectR2Z2(env);ctx.waitUntil(job.catch(async e=>{await stateSet(env.DB,"last_error",String(e?.message||e));if(controller.cron==="*/5 * * * *")await stateSet(env.DB,"archive_last_error",String(e?.message||e));}));}
+  async scheduled(controller,env,ctx){if(controller.cron==="0 * * * *"){ctx.waitUntil(collectEsi(env).catch(async e=>stateSet(env.DB,"last_error",String(e?.message||e))));return;}const jobs=[collectR2Z2(env),collectArchive(env)];ctx.waitUntil(Promise.all(jobs.map(job=>job.catch(async e=>stateSet(env.DB,"last_error",String(e?.message||e))))));}
 };
