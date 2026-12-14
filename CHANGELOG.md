@@ -9,7 +9,7 @@
 - Added a relative 0–100 hunting opportunity index using ESI system kills/jumps, local hourly history and selected-hull jump-range eligibility.
 - Added public killmail small-gang clustering and cross-system organisation-associated last-seen tracking.
 - Added fleet-fight forming/active heuristics and browser notifications; arming alerts starts the optional R2Z2 feed.
-- Added an initial ESI hourly sample on first load when no local sample history exists.
+- Refreshes the current ESI snapshot on page load while preserving at most one historical sample per UTC hour.
 - Preserved the existing Black Ops route planner, fleet/fuel tools, timers, Hunters relay, Intel and Kills features.
 - Added GitHub Pages deployment workflow.
 
