@@ -15,7 +15,7 @@ The repository root `index.html` is now the AEGIS production application. AEGIS 
 
 ### Public-data behaviour and limits
 
-- **CCP ESI:** system kills and jumps are hourly system aggregates. The app takes a public sample on first load when no local sample history exists, limits sampling to once per UTC hour, and stores up to 168 hours of compact history in that browser. ESI does not identify a character or the gate where an event occurred.
+- **CCP ESI:** system kills and jumps are hourly system aggregates. The app refreshes the current public snapshot on page load, stores at most one historical sample per UTC hour, and keeps up to 168 hours of compact history in that browser. ESI does not identify a character or the gate where an event occurred.
 - **Hunting index (0–100):** a relative opportunity ranking, not a probability of finding or killing a target. It weights NPC activity (30), ship/pod-loss signal (25), traffic (15), repeated hourly activity (15) and selected-hull jump-range access (15). Missing history or an unset origin contributes no points for that factor. Scores are normalized against the current candidate set.
 - **Confidence:** shown separately from score and based on the number of locally retained hourly samples for that system. A new browser or a single sample will normally show low confidence.
 - **Camp/activity tags:** suspected camps use a system-level ESI signal (at least 3 ship kills plus a pod kill); larger ship-kill totals are shown as activity clusters. These are not gate-confirmed camps.
