@@ -30,7 +30,7 @@ async function collectEsi(env){
   const [kills,jumps,sov]=await Promise.all([fetch(base+"/universe/system_kills/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI kills HTTP "+r.status);return r.json();}),fetch(base+"/universe/system_jumps/",{headers}).then(r=>{if(!r.ok)throw new Error("ESI jumps HTTP "+r.status);return r.json();}),fetch(base+"/sovereignty/map/",{headers}).then(r=>r.ok?r.json():[])]);
   const sampledAt=Date.now(),jumpMap=new Map(jumps.map(x=>[Number(x.system_id),Number(x.ship_jumps)||0])),sovMap=new Map(sov.map(x=>[Number(x.system_id),Number(x.alliance_id)||null]));
   const stmt=env.DB.prepare("INSERT OR REPLACE INTO esi_snapshots(system_id,sampled_at,npc_kills,ship_kills,pod_kills,ship_jumps,alliance_id,source) VALUES(?,?,?,?,?,?,?,'ESI')");
-  await env.DB.batch(kills.map(k=>stmt.bind(Number(k.system_id),sampledAt,Number(k.npc_kills)||0,Number(k.ship_kills)||0,Number(k.pod_kills)||0,jumpMap.get(Number(k.system_id))||0,sovMap.get(Number(k.system_id))||null)));
+  const batch=kills.map(k=>stmt.bind(Number(k.system_id),sampledAt,Number(k.npc_kills)||0,Number(k.ship_kills)||0,Number(k.pod_kills)||0,jumpMap.get(Number(k.system_id))||0,sovMap.get(Number(k.system_id))||null));for(let i=0;i<batch.length;i+=500)await env.DB.batch(batch.slice(i,i+500));
   await env.DB.prepare("DELETE FROM esi_snapshots WHERE sampled_at < ?").bind(sampledAt-90*86400000).run();
   await env.DB.prepare("DELETE FROM killmails WHERE ingested_at < ?").bind(sampledAt-90*86400000).run();
   await stateSet(env.DB,"esi_last_sample",sampledAt);return {sampledAt,systems:kills.length};
