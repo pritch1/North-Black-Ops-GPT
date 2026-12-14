@@ -27,7 +27,7 @@ The index is a relative 0–100 ranking within the current ESI candidate set. It
 
 Values are log-normalized against the candidates in the current snapshot. If no history exists, the repeat-activity component contributes zero. If no origin is selected, jump-access contributes zero and cards show **ACCESS UNCHECKED**. Confidence is displayed independently: fewer than 3 historical samples is Low; 3–7 is Low / Medium; 8 or more is Medium.
 
-The app samples public ESI activity once per UTC hour and keeps up to 168 hours of compact local history. It attempts an initial sample when the page opens and no local sample history exists.
+The app refreshes the current ESI snapshot on each page load. It adds a historical sample only if the current UTC hour has not already been sampled, and keeps up to 168 hours of compact local history.
 
 ## Camps and activity clusters
 
