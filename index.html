@@ -526,6 +526,87 @@ body.controls-open .ops-dock{display:none}
  .app-footer{height:20px}
 }
 
+
+/* AEGIS 1.5 — command workspace redesign */
+:root{
+ --bg:#080f19;--panel:#0d1927;--panel2:#122236;--line:#263b52;
+ --muted:#8296ad;--text:#e3edf7;--accent:#76baff;--green:#67d7b1;
+ --amber:#f2b96b;--red:#ff727f;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+ --sans:Inter,Segoe UI,Arial,sans-serif
+}
+.app-shell{background:radial-gradient(ellipse at 44% 48%,#10283a 0%,#0a1725 48%,#070e17 100%)}
+.topbar{height:58px;padding:0 18px;background:#091321;border-bottom:1px solid #29425b}
+.brand-mark{border-color:#4779a7;color:#a9d6ff;background:linear-gradient(135deg,#16344d,#0b1725);box-shadow:none}
+.brand-mark span{color:#f2bd78}
+.brand-sub{color:#7d9ab7}
+.aegis-nav{gap:5px}
+.aegis-nav button{height:34px;padding:0 15px;border:1px solid transparent;border-radius:4px;background:transparent;color:#90a5bb;letter-spacing:.13em}
+.aegis-nav button:hover{background:#15263a;color:#d9eaff}
+.aegis-nav button.active{background:#142a40;border:1px solid #365879;color:#c4e2ff;box-shadow:inset 0 -2px #79baff}
+.top-meta{gap:8px;color:#91a7bd}
+.version-chip{border-color:#2b4259;color:#9cb5ce}
+.header-action,.login-button{border-color:#36536e;background:#122338;color:#c4d9ed;border-radius:4px}
+.login-button{background:#193a57;border-color:#4779a7;color:#d9efff}
+.aegis-alert-bar{min-height:34px;margin:7px 12px 0;padding:5px 10px;border:1px solid #69434a;border-left:3px solid var(--red);border-radius:4px;background:linear-gradient(90deg,#291d2a,#111d2a 55%,#101a27)}
+.aegis-alert-led{background:var(--red);box-shadow:0 0 10px #ff727f77}
+.aegis-alert-actions button{border-radius:4px;border-color:#526a81;background:#15283b;color:#d8e8f7}
+.map-layout{flex:1;min-height:0}
+.map-stage{background:radial-gradient(ellipse at 48% 48%,#102a3a 0%,#0b1a27 52%,#08121d 100%)}
+.map-controls .map-control{background:#10243a;border-color:#385572;color:#c6e4ff;border-radius:4px}
+.search-block{background:#0d1c2c;border-color:#314d69;border-radius:5px;box-shadow:0 8px 26px #0006}
+.search-block input{background:#101f30;color:var(--text)}
+.ops-dock{top:10px;right:10px;bottom:58px;width:min(430px,38vw);border:1px solid #36516b;border-radius:7px;background:#0b1725f5;box-shadow:0 16px 48px #0008}
+.ops-dock-head{min-height:42px;padding:6px 12px;background:#102238;border-bottom:1px solid #2a425b}
+.ops-dock-title strong{font-size:11px;letter-spacing:.1em}
+.dock-overline{color:#82a0bd}
+.dock-state{color:#91a8bf}
+.ops-dock-content{height:calc(100% - 42px);overflow:hidden;display:flex;flex-direction:column}
+.aegis-queue{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 11px 8px}
+.aegis-queue-head{padding:0 2px 8px}
+.aegis-queue-head strong{color:#e0edfa;letter-spacing:.1em}
+.aegis-queue-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 8px;padding:0;border:0}
+.aegis-queue-tabs button{min-height:34px;border:1px solid #2c4762;border-radius:4px;background:#102136;color:#8fa8c2;font-size:9px;letter-spacing:.1em}
+.aegis-queue-tabs button.active{background:#1b3a56;border-color:#5b8bb7;color:#d9edff;box-shadow:inset 0 -2px #79baff}
+.aegis-queue-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#385775 transparent}
+.aegis-queue-foot{padding-top:7px;color:#8095aa}
+.aegis-queue-card,.aegis-event-card,.aegis-opportunity{border:1px solid #2a4259!important;border-radius:5px!important;background:#101f30!important}
+.ops-main-tabs{display:flex;gap:4px;padding:7px 10px;border-top:1px solid #2a4259;background:#0d1b2b}
+.ops-main-tabs button{flex:1;min-height:32px;border:1px solid #2b4762;border-radius:4px;background:#12243a;color:#91a9c2;font-size:9px;letter-spacing:.1em}
+.ops-main-tabs button.active{background:#1c3a55;border-color:#5a88b2;color:#d9edff;box-shadow:inset 0 -2px #79baff}
+.ops-dock-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#385775 transparent}
+.ops-sub-tabs{position:sticky;top:0;z-index:2;display:flex;gap:4px;padding:7px 10px;background:#0d1b2b;border-bottom:1px solid #2a4259}
+.ops-sub-tabs button{flex:1;min-height:30px;border:1px solid #2b4762;border-radius:4px;background:#12243a;color:#91a9c2;font-size:8px;letter-spacing:.08em}
+.ops-sub-tabs button.active{background:#1c3a55;border-color:#5a88b2;color:#d9edff}
+.ops-pane{padding:12px}
+.ops-result,.selected-intel-card,.security-card{background:#101f30;border-color:#2a4259;border-radius:5px}
+.primary-button{background:#1c4b70;border-color:#5488b5;color:#e4f3ff;border-radius:4px}
+.secondary-button{background:#13263b;border-color:#36536f;color:#c0d5e9;border-radius:4px}
+.aegis-timeline{left:12px;right:calc(min(430px,38vw) + 22px);bottom:10px;height:38px;border:1px solid #29435d;border-radius:5px;background:#0c1928ed;box-shadow:0 8px 24px #0005;overflow:hidden}
+.aegis-timeline-head{min-height:36px;padding:5px 10px}
+.aegis-timeline-head strong{color:#d8e8f7}
+.aegis-timeline-filters,.aegis-timeline-list{display:none}
+.aegis-timeline.is-expanded{height:min(34dvh,280px)}
+.aegis-timeline.is-expanded .aegis-timeline-list{display:flex}
+.aegis-timeline.is-expanded .aegis-timeline-filters{display:flex}
+.aegis-timeline-toggle{border:1px solid #36536e;border-radius:4px;background:#142a40;color:#c5def5;padding:5px 9px}
+.app-footer{display:none}
+body.controls-open .left-rail{background:#0d1c2c;border-color:#36516b;border-radius:6px}
+@media(max-width:760px){
+ .topbar{min-height:76px;padding:6px 9px;gap:4px}
+ .brand-name{font-size:10px}.brand-sub{font-size:7px}
+ .aegis-nav{order:3;width:100%;gap:3px}
+ .aegis-nav button{height:27px;font-size:8px;padding:0 4px}
+ .top-meta{margin-left:auto}
+ .aegis-alert-bar{margin:5px 7px 0;min-height:32px}
+ .ops-dock{top:auto;left:7px;right:7px;bottom:48px;width:auto;height:min(57dvh,510px);max-height:57dvh}
+ .ops-dock-content{height:calc(100% - 42px)}
+ .aegis-timeline{left:7px;right:7px;bottom:7px;height:34px}
+ .aegis-timeline.is-expanded{height:min(34dvh,260px)}
+ .map-bottom-status{bottom:54px}
+ .map-top-hud{top:9px;right:8px}
+ .search-block{top:9px;left:8px}
+}
+
 </style>
 </head>
 <body>
