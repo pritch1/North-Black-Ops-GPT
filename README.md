@@ -1,6 +1,6 @@
 # NØRTH-BLACK-OPS
 
-## AEGIS Map Command — v1.3.0
+## AEGIS Map Command — v1.5.0
 
 The repository root `index.html` is now the AEGIS production application. AEGIS is the permanent design direction: map-first command cockpit, tactical graphite surfaces, lime hunting signals, amber camp warnings, violet gang tracking and red fleet-fight alerts.
 
@@ -38,7 +38,7 @@ The optional Cloudflare Worker and D1 backend adds always-on collection without 
 
 - R2Z2 sequence collector: scheduled every minute, stores deduplicated raw killmail records and the last processed sequence in D1. It starts with a small recent bootstrap window, then advances sequentially. At the live edge it stops on the first 404 and waits for the next scheduled invocation; it never skips a sequence.
 - ESI collector: hourly snapshots of system kills, jumps and sovereignty, with 90-day retention.
-- Intelligence API: recent killmails, latest ESI snapshot, suspected multi-indicator camps, organisation-associated gang trails and forming/active fight clusters.
+- Intelligence API: recent killmails, latest ESI snapshot, 168-hour ESI history, suspected multi-indicator camps, organisation-associated gang trails and forming/active fight clusters.
 - Separate map assessments: hunting opportunity, hostile exposure and Black Ops suitability. Suitability remains unassessed until a jump origin/hull range is known.
 - Private human reports: separate D1 table and token-protected read/write API. Public API responses never include private reports.
 - Provenance: source and collection timestamps are returned independently. ESI remains hourly system-wide data; zKillboard remains incomplete public killmail coverage.
