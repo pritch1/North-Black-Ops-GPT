@@ -1,7 +1,7 @@
 NØRTH-BLACK-OPS AEGIS v1.3.0 — BROWSER TEST REPORT
 Date: 13 December 2026
 
-PASS — 15 checks
+PASS — 16 checks
 1. AEGIS application renders in headless Chromium at 1440px desktop width.
 2. AEGIS top navigation renders all four command areas.
 3. Alert strip, intelligence queue and operational timeline render.
@@ -16,11 +16,13 @@ PASS — 15 checks
 12. Fleet-fight classifier identifies an active engagement at 8+ killmails, 20+ pilots and 2+ sides.
 13. Map-overlay drawing executes against the test fixture without a browser error.
 14. Queue and timeline cards populate and focus the corresponding system in the fixture.
-15. Both application scripts pass Node.js syntax checks.
+15. A fresh ESI snapshot refreshes on reload even when the current-hour history sample already exists, without duplicating that sample.
+16. Both application scripts pass Node.js syntax checks.
 
 TEST METHOD
 - Chromium browser smoke tests at desktop and mobile sizes.
 - Deterministic in-memory test fixture for ESI aggregates and public killmail clusters.
+- Mocked ESI response test for current-snapshot refresh and duplicate-hour protection.
 - JavaScript syntax validation with node --check.
 
 LIMITATIONS
