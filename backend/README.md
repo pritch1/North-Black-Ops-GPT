@@ -1,12 +1,12 @@
 # Persistent intelligence backend
 
 ## Provision once
-1. Create a Cloudflare D1 database named `nbo-intelligence`.
-2. Copy its database ID into `backend/wrangler.toml` (replace the placeholder).
-3. Add GitHub Actions secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Token permissions: Workers Scripts Edit and D1 Edit.
-4. Deploy with the **Deploy intelligence backend** workflow.
-5. Set the Worker secret: `npx wrangler secret put INTEL_REPORT_TOKEN --config backend/wrangler.toml`.
-6. In AEGIS > PULSE, save the deployed Worker URL under **INTELLIGENCE API URL**.
+1. Cloudflare D1 database `nbo-intelligence` is provisioned in the EU region.
+2. Worker `north-black-ops-intel` is deployed and bound to D1.
+3. workers.dev subdomain `northblackops` is enabled.
+4. Cron collection runs every minute for R2Z2 and hourly for ESI.
+5. Worker secret `INTEL_REPORT_TOKEN` is provisioned. Enter its value in the private report token field in AEGIS when submitting or viewing private reports.
+6. AEGIS defaults to the deployed Worker URL and refreshes backend intelligence automatically.
 
 ## Collection
 - R2Z2 runs once per minute. It bootstraps once from the documented sequence pointer, then reads sequential files (maximum 30 per invocation). At the live edge, the first 404 ends the run without advancing; the next run retries the same sequence after at least one minute. Killmail IDs are deduplicated.
