@@ -2323,7 +2323,7 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
   window.NBO_OPS={expandOpsDock,collapseOpsDock,openOps,setMainTab,setSubTab,focusRosterPilot,hitRosterMarker,renderRoster,fuelUnits,bridgeFuel,fatigueAfter,maxJumpRange,capTimerDistance,updateTimerRangeLimit,calcTimerUI,onSystemSelected,renderActivity,renderMarkers,gateDistanceMap,drawOpsOverlays,planJumpRoute,findStagingSystems,parseDscanLines,landingRisk,opsData,refreshIntel,samplePulse,loadDemoRoster,renderPulse,shortestJumpHops,autoShareAfterLogin,stopPrivateSharing,startZkillFeed,stopZkillFeed,refreshMyKillmails,enableTimerNotifications,pulsePrediction,globalPulsePrediction,bestGateFromSample,aegisHuntCandidates,aegisCampSignals,aegisFightEvents,aegisGangEvents,aegisGangTracks,aegisEvents};
   initOpsUI();
 
-  window.NBO_AUTH={createAuthUrl,exchangeCode,verifyAccessToken,pollLocation,refreshAccessToken,getAuthConfig,readEsiFatigue,readEsiFleet,ensureAccessToken,esiGet};
+  window.NBO_AUTH={createAuthUrl,exchangeCode,verifyAccessToken,pollLocation,refreshAccessToken,getAuthConfig,readEsiFatigue,readEsiFleet,ensureAccessToken,esiGet,getAuthState:()=>state.auth};
   window.addEventListener('resize',resize);
   resize();loadUniverse();loadCallbackFromUrl();restoreSession();
   window.NBO = { state, buildUniverse, setProjection, selectSystem, focusSystems, loadUniverse, sdeTableUrl, parseJsonl, redraw: scheduleDraw };
@@ -2528,13 +2528,13 @@ $('buildCounterFit')?.addEventListener('click',buildCounterFit);
 
 // Import saved EVE fittings from the authenticated character. ESI only returns fittings the character has saved.
 async function importMyEveFits(){
- const out=$('eveFitImportResult'),auth=window.NBO?.state?.auth;
+ const out=$('eveFitImportResult'),auth=window.NBO_AUTH?.getAuthState?.();
  if(!auth?.characterId||!auth?.accessToken){out.textContent='Connect to EVE first.';return;}
  if(!(auth.scopes||[]).includes('esi-fittings.read_fittings.v1')){out.textContent='Your current EVE session does not include fitting access. Log out, then log in again to grant esi-fittings.read_fittings.v1.';return;}
  out.textContent='Refreshing EVE session and importing saved fittings…';
  try{
-  if(auth.expiresAt&&auth.expiresAt<Date.now()+60000)await window.NBO.refreshAccessToken?.();
-  const live=window.NBO?.state?.auth||auth;
+  if(auth.expiresAt&&auth.expiresAt<Date.now()+60000)await window.NBO_AUTH.refreshAccessToken();
+  const live=window.NBO_AUTH.getAuthState()||auth;
   const r=await fetch('https://esi.evetech.net/latest/characters/'+live.characterId+'/fittings/?datasource=tranquility',{headers:{Authorization:'Bearer '+live.accessToken}});
   if(r.status===403)throw new Error('ESI denied fitting access. Log out and reconnect with fitting scope enabled.');
   if(!r.ok)throw new Error('ESI fittings HTTP '+r.status);
