@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#080e13">
   <meta name="description" content="NØRTH-BLACK-OPS AEGIS — New Eden hunting intelligence and fleet operations command map">
   <title>NØRTH-BLACK-OPS · AEGIS v1.5.0</title>
@@ -899,6 +899,7 @@ body.timeline-open .ops-dock{display:none!important}
  #mapCanvas{touch-action:none}
 }
 
+${mobileCss}
 </style>
 </head>
 <body>
@@ -1273,10 +1274,11 @@ body.timeline-open .ops-dock{display:none!important}
     for (const s of systems) {
       const id = sdeRecordId(s,'solarSystemID','_key');
       const region = sdeRecordId(s,'regionID','regionId');
+      const constellation = sdeRecordId(s,'constellationID','constellationId');
       const has2D = s.position2D && Number.isFinite(Number(s.position2D.x)) && Number.isFinite(Number(s.position2D.y));
       if (!has2D) approxProjectionCount++;
       const item = {
-        id, name: s.name?.en || s.name || String(id), regionId: region,
+        id, name: s.name?.en || s.name || String(id), regionId: region, constellationId: constellation,
         security: Number(s.securityStatus),
         x: Number(s.position.x), y: Number(s.position.y), z: Number(s.position.z),
         x2: has2D ? Number(s.position2D.x) : Number(s.position.x),
@@ -1547,6 +1549,12 @@ body.timeline-open .ops-dock{display:none!important}
     tip.style.top=Math.min(rect.height-75,Math.max(8,y+14))+'px';
   }
   function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function centreSystemConstellation(s){
+    if(!s||!state.width||!state.height)return;
+    const members=s.constellationId?state.systems.filter(x=>x.constellationId===s.constellationId):[];
+    if(members.length>1){focusSystems(members.map(x=>x.id),88);clampMapView();}
+    else{const p=positionOf(s);state.scale=Math.max(state.scale,8e-14);state.tx=state.width/2-p.x*state.scale;state.ty=state.height/2-p.y*state.scale;clampMapView();scheduleDraw();}
+  }
   function selectSystem(s, centre=false) {
     if(!s)return;
     state.selected=s.id;
@@ -1557,7 +1565,7 @@ body.timeline-open .ops-dock{display:none!important}
     const pill=$('selectedSecurityPill');pill.textContent=klass;pill.className='security-pill '+(s.security>0&&s.security<.45?'low':s.security<=0?'null':'');
     $('selectedId').textContent=String(s.id);$('selectedCoords').textContent=`${(s.x/LY_METRES).toFixed(2)}, ${(s.y/LY_METRES).toFixed(2)}, ${(s.z/LY_METRES).toFixed(2)} ly`;
     $('selectedGates').textContent=String(s.gates);$('selectedProjection').textContent=state.projection==='2d'?'2D SCHEMATIC':'TRUE-SPACE';
-    if(centre){const p=positionOf(s);state.tx=state.width/2-p.x*state.scale;state.ty=state.height/2-p.y*state.scale;}
+    if(centre)centreSystemConstellation(s);
     // Keep the operational intel context bound to the map selection, not the pilot's live location.
     window.NBO_OPS?.onSystemSelected?.(s);
     scheduleDraw();
@@ -1623,7 +1631,7 @@ body.timeline-open .ops-dock{display:none!important}
   function getAuthConfig(){const cfg=loadConfig();return {clientId:(!cfg.clientId||cfg.clientId==='087c018b4a604b9ba6ea8d58f0de56c0')?DEFAULT_CLIENT_ID:cfg.clientId,callback:cfg.callback||`${location.origin}${location.pathname}`,locationScope:cfg.locationScope!==false,shipScope:!!cfg.shipScope,fatigueScope:!!cfg.fatigueScope,fleetScope:!!cfg.fleetScope,killmailScope:!!cfg.killmailScope,waypointScope:!!cfg.waypointScope};}
   async function getSsoMetadata(){const r=await fetch('https://login.eveonline.com/.well-known/oauth-authorization-server',{cache:'no-store'});if(!r.ok)throw new Error(`EVE SSO metadata HTTP ${r.status}`);return r.json();}
   async function makePkce(){const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));return {verifier,challenge:base64url(new Uint8Array(digest))};}
-  async function createAuthUrl(){const cfg=getAuthConfig();if(!hasPersistentStorage())throw new Error('Browser storage is blocked. Allow site data for this page, then try EVE login again.');if(!cfg.locationScope)throw new Error('Enable the location scope in Advanced settings before logging in.');if(!cfg.callback.startsWith('https://')&&!cfg.callback.startsWith('http://localhost'))throw new Error('EVE SSO requires an HTTPS callback or http://localhost.');const scopes=['esi-location.read_location.v1'];if(cfg.shipScope)scopes.push('esi-location.read_ship_type.v1');if(cfg.fatigueScope)scopes.push('esi-characters.read_fatigue.v1');if(cfg.fleetScope)scopes.push('esi-fleets.read_fleet.v1');if(cfg.killmailScope)scopes.push('esi-killmails.read_killmails.v1');if(cfg.waypointScope)scopes.push('esi-ui.write_waypoint.v1');const meta=await getSsoMetadata();const {verifier,challenge}=await makePkce();const stateKey=base64url(crypto.getRandomValues(new Uint8Array(24)));const payload={state:stateKey,verifier,callback:cfg.callback,clientId:cfg.clientId,created:Date.now()};storeSet(AUTH_KEY,JSON.stringify(payload));const u=new URL(meta.authorization_endpoint);u.search=new URLSearchParams({response_type:'code',client_id:cfg.clientId,redirect_uri:cfg.callback,scope:scopes.join(' '),state:stateKey,code_challenge:challenge,code_challenge_method:'S256',prompt:'login'}).toString();return u.toString();}
+  async function createAuthUrl(){const cfg=getAuthConfig();if(!hasPersistentStorage())throw new Error('Browser storage is blocked. Allow site data for this page, then try EVE login again.');if(!cfg.locationScope)throw new Error('Enable the location scope in Advanced settings before logging in.');if(!cfg.callback.startsWith('https://')&&!cfg.callback.startsWith('http://localhost'))throw new Error('EVE SSO requires an HTTPS callback or http://localhost.');const scopes=['esi-location.read_location.v1'];if(cfg.shipScope)scopes.push('esi-location.read_ship_type.v1');if(cfg.fatigueScope)scopes.push('esi-characters.read_fatigue.v1');if(cfg.fleetScope)scopes.push('esi-fleets.read_fleet.v1');if(cfg.killmailScope)scopes.push('esi-killmails.read_killmails.v1');if(cfg.waypointScope)scopes.push('esi-ui.write_waypoint.v1');const authorizationEndpoint='https://login.eveonline.com/v2/oauth/authorize';const {verifier,challenge}=await makePkce();const stateKey=base64url(crypto.getRandomValues(new Uint8Array(24)));const payload={state:stateKey,verifier,callback:cfg.callback,clientId:cfg.clientId,created:Date.now()};storeSet(AUTH_KEY,JSON.stringify(payload));const u=new URL(authorizationEndpoint);u.search=new URLSearchParams({response_type:'code',client_id:cfg.clientId,redirect_uri:cfg.callback,scope:scopes.join(' '),state:stateKey,code_challenge:challenge,code_challenge_method:'S256',prompt:'login'}).toString();return u.toString();}
   async function verifyAccessToken(token,meta,clientId){
     const parts=token.split('.');if(parts.length!==3)throw new Error('EVE returned an invalid access token.');
     const header=decodePart(parts[0]),claims=decodePart(parts[1]);
@@ -1719,11 +1727,11 @@ body.timeline-open .ops-dock{display:none!important}
   function zoomAt(factor,x=state.width/2,y=state.height/2){const before=screenToWorld(x,y);state.scale=Math.min(6e-13,Math.max(2e-17,state.scale*factor));state.tx=x-before.x*state.scale;state.ty=y-before.y*state.scale;clampMapView();scheduleDraw();}
   function pointerPos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
   canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);state.pointers.set(e.pointerId,pointerPos(e));if(state.pointers.size===1){state.dragging=true;canvas.classList.add('dragging');state.dragStart={...pointerPos(e),tx:state.tx,ty:state.ty};}else if(state.pointers.size===2){const pts=[...state.pointers.values()];state.pinchStart={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),scale:state.scale,mid:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2}};}e.preventDefault();});
-  canvas.addEventListener('pointermove',e=>{const p=pointerPos(e);if(state.pointers.has(e.pointerId)){state.pointers.set(e.pointerId,p);if(state.pointers.size===1&&state.dragging){state.tx=state.dragStart.tx+(p.x-state.dragStart.x)*0.72;state.ty=state.dragStart.ty+(p.y-state.dragStart.y)*0.72;clampMapView();scheduleDraw();}else if(state.pointers.size===2&&state.pinchStart){const pts=[...state.pointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};const world=screenToWorld(state.pinchStart.mid.x,state.pinchStart.mid.y);const ratio=d/Math.max(1,state.pinchStart.distance),gentle=Math.pow(ratio,0.38);state.scale=Math.min(6e-13,Math.max(2e-17,state.pinchStart.scale*gentle));state.tx=mid.x-world.x*state.scale;state.ty=mid.y-world.y*state.scale;clampMapView();scheduleDraw();}return;}const hit=nearestSystem(p.x,p.y,9);const next=hit?hit.id:null;if(next!==state.hover){state.hover=next;scheduleDraw();}if(hit)showTooltip(hit,p.x,p.y);else $('mapTooltip').hidden=true;});
+  canvas.addEventListener('pointermove',e=>{const p=pointerPos(e);if(state.pointers.has(e.pointerId)){state.pointers.set(e.pointerId,p);if(state.pointers.size===1&&state.dragging){state.tx=state.dragStart.tx+(p.x-state.dragStart.x)*0.72;state.ty=state.dragStart.ty+(p.y-state.dragStart.y)*0.72;clampMapView();scheduleDraw();}else if(state.pointers.size===2&&state.pinchStart){const pts=[...state.pointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};const world=screenToWorld(state.pinchStart.mid.x,state.pinchStart.mid.y);const ratio=d/Math.max(1,state.pinchStart.distance),gentle=Math.pow(ratio,0.12);state.scale=Math.min(6e-13,Math.max(2e-17,state.pinchStart.scale*gentle));state.tx=state.pinchStart.mid.x-world.x*state.scale;state.ty=state.pinchStart.mid.y-world.y*state.scale;clampMapView();scheduleDraw();}return;}const hit=nearestSystem(p.x,p.y,9);const next=hit?hit.id:null;if(next!==state.hover){state.hover=next;scheduleDraw();}if(hit)showTooltip(hit,p.x,p.y);else $('mapTooltip').hidden=true;});
   const endPointer=e=>{state.pointers.delete(e.pointerId);if(state.pointers.size===0){state.dragging=false;state.pinchStart=null;canvas.classList.remove('dragging');}else if(state.pointers.size===1){const p=[...state.pointers.values()][0];state.dragStart={...p,tx:state.tx,ty:state.ty};state.pinchStart=null;}};
   canvas.addEventListener('pointerup',e=>{const wasDrag=state.dragging&&state.dragStart&&Math.hypot(pointerPos(e).x-state.dragStart.x,pointerPos(e).y-state.dragStart.y)>4;endPointer(e);if(!wasDrag){const p=pointerPos(e),pilot=window.NBO_OPS?.hitRosterMarker?.(p.x,p.y);if(pilot){window.NBO_OPS?.focusRosterPilot?.(pilot.id);return;}const hit=nearestSystem(p.x,p.y,12);if(hit)selectSystem(hit,false);}});
   canvas.addEventListener('pointercancel',endPointer);
-  canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pointerPos(e);zoomAt(e.deltaY<0?1.055:1/1.055,p.x,p.y);},{passive:false});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pointerPos(e);zoomAt(e.deltaY<0?1.12:1/1.12,p.x,p.y);},{passive:false});
   canvas.addEventListener('pointerleave',()=>{if(!state.dragging){state.hover=null;$('mapTooltip').hidden=true;scheduleDraw();}});
   $('searchButton').addEventListener('click',centreSearch);$('systemSearch').addEventListener('input',renderSystemSuggestions);$('systemSearch').addEventListener('focus',renderSystemSuggestions);$('systemSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){if(!$('systemSuggestions').hidden){const first=$('systemSuggestions').querySelector('button');if(first){first.click();return;}}centreSearch();}if(e.key==='Escape')$('systemSuggestions').hidden=true;});document.addEventListener('click',e=>{if(!e.target.closest('.search-block'))$('systemSuggestions').hidden=true;});
   $('mode2d').addEventListener('click',()=>setProjection('2d'));$('mode3d').addEventListener('click',()=>setProjection('3d'));
@@ -1784,7 +1792,7 @@ body.timeline-open .ops-dock{display:none!important}
   function addResultRow(root,label,value){const row=document.createElement('div');row.className='ops-list-row';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;row.append(a,b);root.append(row);}
   function addTextRow(root,label,value){const row=document.createElement('div');row.className='ops-list-row';row.textContent=`${label}: ${value}`;root.append(row);}
   function expandOpsDock(){const dock=$('opsDock');dock.classList.remove('collapsed');$('mapLayout').classList.remove('ops-collapsed');$('expandOpsDock').hidden=true;$('closeOps').setAttribute('aria-label','Collapse command panel');}
-  function collapseOpsDock(){const dock=$('opsDock');dock.classList.add('collapsed');$('mapLayout').classList.add('ops-collapsed');$('expandOpsDock').hidden=false;opsData.onceMode=false;$('closeOps').setAttribute('aria-label','Command panel collapsed');}
+  function collapseOpsDock(){const dock=$('opsDock');dock.classList.add('collapsed');$('mapLayout').classList.add('ops-collapsed');$('expandOpsDock').hidden=false;opsData.onceMode=false;$('closeOps').setAttribute('aria-label','Command panel collapsed');$('expandOpsDock').setAttribute('aria-label','Open command panel');$('expandOpsDock').setAttribute('title','Open command panel');}
   function openOps(main='blops',sub='route'){expandOpsDock();setMainTab(main);if(main==='blops')setSubTab(sub);}
   function setMainTab(tab){document.querySelectorAll('[data-main-tab]').forEach(b=>{const active=b.dataset.mainTab===tab;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});$('opsBlops').hidden=tab!=='blops';$('opsHunters').hidden=tab!=='hunters';$('opsPulse').hidden=tab!=='pulse';if(tab==='pulse')renderPulse();if(tab==='hunters')renderRoster();}
   function setSubTab(tab){document.querySelectorAll('[data-sub-tab]').forEach(b=>{const active=b.dataset.subTab===tab;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});['route','fleet','timers','intel','kills'].forEach(k=>$('ops'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active',k===tab));if(tab==='intel')renderMarkers();if(tab==='kills')renderMyStats();}
