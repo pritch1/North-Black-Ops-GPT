@@ -2434,8 +2434,26 @@ const ops=()=>window.NBO_OPS?.opsData||{};
 const nbo=()=>window.NBO?.state||{};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cache=new Map();
-async function typeName(id){id=Number(id);if(!id)return 'Unresolved item';if(cache.has(id))return cache.get(id);try{const r=await fetch('https://esi.evetech.net/latest/universe/names/?datasource=tranquility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([id])});if(r.ok){const a=await r.json(),hit=a.find(x=>Number(x.id)===id);if(hit?.name){cache.set(id,hit.name);return hit.name;}}}catch(_){}try{const r=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility');if(r.ok){const j=await r.json();if(j.name){cache.set(id,j.name);return j.name;}}}catch(_){}const fallback='Unresolved item #'+id;cache.set(id,fallback);return fallback;}
-async function resolveNames(ids){const unique=[...new Set(ids.map(Number).filter(Boolean))].slice(0,50);if(!unique.length)return {};try{const r=await fetch('https://esi.evetech.net/latest/universe/names/?datasource=tranquility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(unique)});if(!r.ok)return {};const a=await r.json();return Object.fromEntries(a.map(x=>[Number(x.id),x.name]));}catch(_){return {};}}
+async function typeName(id){
+ id=Number(id);if(!id)return 'Unresolved item';if(cache.has(id))return cache.get(id);
+ try{const r=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility');if(r.ok){const j=await r.json();if(j.name){cache.set(id,j.name);return j.name;}}}catch(_){}
+ try{const r=await fetch('https://sde.evetech.net/tranquility/latest/types/'+id+'.json');if(r.ok){const j=await r.json(),name=j.name?.en||j.name;if(name){cache.set(id,name);return name;}}}catch(_){}
+ const fallback='Unresolved item #'+id;cache.set(id,fallback);return fallback;
+}
+async function resolveNames(ids){
+ const unique=[...new Set(ids.map(Number).filter(Boolean))],resolved={};if(!unique.length)return resolved;
+ for(let i=0;i<unique.length;i+=50){
+  const batch=unique.slice(i,i+50);
+  try{const r=await fetch('https://esi.evetech.net/latest/universe/names/?datasource=tranquility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(batch)});
+   if(r.ok){const a=await r.json();for(const x of a||[])if(x?.name)resolved[Number(x.id)]=x.name;}
+  }catch(_){}
+ }
+ const missing=unique.filter(id=>!resolved[id]);let cursor=0;
+ async function worker(){while(cursor<missing.length){const id=missing[cursor++];const name=await typeName(id);if(!name.startsWith('Unresolved item'))resolved[id]=name;}}
+ await Promise.all(Array.from({length:8},worker));
+ for(const [id,name] of Object.entries(resolved))cache.set(Number(id),name);
+ return resolved;
+}
 function systemMatches(q){const st=nbo(),systems=st.systems||[];q=q.trim().toLowerCase();if(!q)return [];return systems.filter(x=>x.name.toLowerCase().includes(q)||(st.regions?.get?.(x.regionId)||'').toLowerCase().includes(q)).sort((a,b)=>(a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1)||a.name.localeCompare(b.name)).slice(0,12);}
 function bindSystemSearch(inputId,hostId){const input=$(inputId),host=$(hostId);if(!input||!host)return;const render=()=>{const q=input.value.trim();host.replaceChildren();if(!q){host.hidden=true;return;}const matches=systemMatches(q);if(!matches.length){const e=document.createElement('div');e.className='system-suggestion-empty';e.textContent='NO MATCHING SYSTEMS';host.append(e);}for(const sys of matches){const b=document.createElement('button');b.type='button';b.className='system-suggestion';b.setAttribute('role','option');const nm=document.createElement('strong'),rg=document.createElement('small');nm.textContent=sys.name;rg.textContent=nbo().regions?.get?.(sys.regionId)||'Unknown region';b.append(nm,rg);b.addEventListener('click',()=>{input.value=sys.name;host.hidden=true;window.NBO?.selectSystem?.(sys,true);window.NBO_OPS?.onSystemSelected?.(sys);});host.append(b);}host.hidden=false;};input.addEventListener('input',render);input.addEventListener('focus',render);input.addEventListener('keydown',e=>{if(e.key==='Escape')host.hidden=true;if(e.key==='Enter'){const b=host.querySelector('button');if(b){e.preventDefault();b.click();}}});document.addEventListener('click',e=>{if(!host.parentElement?.contains(e.target))host.hidden=true;});}
 bindSystemSearch('intelSystem','intelSystemSuggestions');
@@ -2556,7 +2574,7 @@ async function importMyEveFits(){
   if(!r.ok)throw new Error('ESI fittings HTTP '+r.status);
   const fits=await r.json();if(!Array.isArray(fits)||!fits.length){out.textContent='No saved fittings returned for '+live.characterName+'. Save a fitting in-game, then import again.';return;}
   const ids=[...new Set(fits.flatMap(f=>(f.items||[]).map(x=>Number(x.type_id))).filter(Boolean))];
-  const names=await resolveNames(ids);const typeMap=Object.fromEntries(ids.map(id=>[id,names[id]||('Unresolved item #'+id)]));
+  const names=await resolveNames(ids);const typeMap=Object.fromEntries(ids.map(id=>[id,names[id]||('Item type '+id+' · name unavailable') ]));
   out.replaceChildren();const title=document.createElement('b');title.textContent=fits.length+' SAVED EVE FITS · '+live.characterName;out.append(title);
   for(const fit of fits){const card=document.createElement('section');card.className='fit-slot-group';const h=document.createElement('h4');h.textContent=(fit.name||'Imported fitting')+' · '+(await typeName(fit.ship_type_id));const ul=document.createElement('ul');for(const item of fit.items||[]){const li=document.createElement('li');li.textContent=typeMap[item.type_id]+' · '+slotGroup(item.flag)+' ×'+(item.quantity||1);ul.append(li);}card.append(h,ul);out.append(card);}
  }catch(e){out.textContent='EVE fitting import failed: '+e.message;}
