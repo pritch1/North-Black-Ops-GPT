@@ -10,3 +10,5 @@ CREATE TABLE IF NOT EXISTS intel_reports(id TEXT PRIMARY KEY,type TEXT NOT NULL,
 CREATE INDEX IF NOT EXISTS idx_reports_expiry ON intel_reports(expires_at);
 CREATE TABLE IF NOT EXISTS prediction_feedback(id TEXT PRIMARY KEY,prediction_type TEXT NOT NULL,system_id INTEGER NOT NULL,predicted_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,outcome TEXT NOT NULL DEFAULT 'PENDING',outcome_at INTEGER,evidence_json TEXT,score REAL,confidence TEXT,source TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_predictions_outcome ON prediction_feedback(outcome,expires_at);
+CREATE TABLE IF NOT EXISTS archive_queue(killmail_id INTEGER PRIMARY KEY,killmail_hash TEXT NOT NULL,archive_date TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'PENDING',attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT,indexed_at INTEGER NOT NULL,processed_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_archive_queue_status_date ON archive_queue(status,archive_date,killmail_id);
