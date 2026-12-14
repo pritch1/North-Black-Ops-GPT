@@ -732,6 +732,26 @@ body.timeline-open .ops-dock{display:none!important}
  .aegis-nav button{transition:background .12s,border-color .12s,color .12s,opacity .12s}
 }
 
+
+/* AEGIS 1.9 — evidence provenance, system briefing and tactical hierarchy */
+#selectedSystemBriefing{display:flex;flex-direction:column;gap:5px;margin-top:10px;padding-top:10px;border-top:1px solid #304a63}
+#selectedSystemBriefing[hidden]{display:none}
+.briefing-title{font:700 10px var(--mono);letter-spacing:.12em;color:#dcecff;padding-bottom:4px}
+.briefing-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid #263e55;border-radius:4px;background:#0d1d2c;font:9px var(--mono);color:#8fa8c0}
+.briefing-row strong{color:#dcecff;text-align:right;font-weight:700}
+.briefing-row.good{border-left:2px solid #66d6b1}.briefing-row.warn{border-left:2px solid #efbd70}.briefing-row.bad{border-left:2px solid #ff7884}
+.briefing-row.good strong{color:#80e0bd}.briefing-row.warn strong{color:#f2c77e}.briefing-row.bad strong{color:#ff929c}
+.briefing-caveat{margin:4px 0 0;color:#839bb2;font:9px/1.5 var(--sans)}
+.aegis-card-confidence{font-size:8px;letter-spacing:.06em}
+.aegis-card-confidence[data-freshness=stale]{color:#f2bd78}
+.aegis-card-confidence[data-confidence=high]{color:#7cdbb9}
+.aegis-card-confidence[data-confidence=low]{color:#f0bd75}
+@media(max-width:760px){
+ #selectedSystemBriefing{gap:4px}
+ .briefing-row{font-size:8px;padding:5px 6px}
+ .briefing-caveat{font-size:8px}
+}
+
 </style>
 </head>
 <body>
@@ -1912,17 +1932,19 @@ Caps applied: 5 hours blue / 30 minutes red.`;
     const kills=opsData.intel.kills||[],jumps=opsData.intel.jumps||[];
     if(!kills.length)return [];
     const rows=kills.map(k=>{const id=Number(k.system_id),sys=state.byId.get(id);if(!sys||sys.security>=.45)return null;const j=jumps.find(x=>Number(x.system_id)===id)||{};const npc=Number(k.npc_kills)||0,ships=Number(k.ship_kills)||0,pods=Number(k.pod_kills)||0,traffic=Number(j.ship_jumps)||0;const repeat=opsData.history.filter(h=>{const q=(h.kills||[]).find(v=>Number(Array.isArray(v)?v[0]:v.system_id)===id);return q&&Number(Array.isArray(q)?q[1]:q.npc_kills)>0;}).length;return {id,sys,npc,ships,pods,traffic,repeat};}).filter(x=>x&&(x.npc||x.ships||x.pods||x.traffic));
-    const max=(values)=>Math.max(1,...values.map(v=>Math.log1p(v))),norm=(v,m)=>Math.log1p(v)/m;
+    const max=values=>Math.max(1,...values.map(v=>Math.log1p(v))),norm=(v,m)=>Math.log1p(v)/m;
     const maxNpc=max(rows.map(x=>x.npc)),maxTargets=max(rows.map(x=>x.ships+2*x.pods)),maxTraffic=max(rows.map(x=>x.traffic)),maxRepeat=max(rows.map(x=>x.repeat));
-    const access=(x)=>state.originId?state.rangeSystems.some(r=>r.system.id===x.id):null;
-    return rows.map(x=>{const inRange=access(x),score=Math.min(100,Math.round(30*norm(x.npc,maxNpc)+25*norm(x.ships+2*x.pods,maxTargets)+15*norm(x.traffic,maxTraffic)+15*norm(x.repeat,maxRepeat)+(inRange===null?0:inRange?15:0)));const samples=opsData.history.filter(h=>(h.kills||[]).some(v=>Number(Array.isArray(v)?v[0]:v.system_id)===x.id)).length;return {...x,score,inRange,samples,confidence:samples>=8?'MEDIUM':samples>=3?'LOW / MEDIUM':'LOW'};}).sort((a,b)=>b.score-a.score).slice(0,8);
+    const access=x=>state.originId?state.rangeSystems.some(r=>r.system.id===x.id):null;
+    const ageMs=opsData.intelFetchedAt?Date.now()-opsData.intelFetchedAt:Infinity;
+    return rows.map(x=>{const inRange=access(x),npcPart=30*norm(x.npc,maxNpc),targetPart=25*norm(x.ships+2*x.pods,maxTargets),trafficPart=15*norm(x.traffic,maxTraffic),repeatPart=15*norm(x.repeat,maxRepeat),rangePart=inRange===null?0:inRange?15:0,score=Math.min(100,Math.round(npcPart+targetPart+trafficPart+repeatPart+rangePart)),samples=opsData.history.filter(h=>(h.kills||[]).some(v=>Number(Array.isArray(v)?v[0]:v.system_id)===x.id)).length,confidence=ageMs>3*3600000?'STALE':samples>=8?'HIGH':samples>=3?'MEDIUM':'LOW';return {...x,score,inRange,samples,confidence,freshnessMs:ageMs,scoreBreakdown:{npc:Math.round(npcPart),targets:Math.round(targetPart),traffic:Math.round(trafficPart),repeat:Math.round(repeatPart),range:Math.round(rangePart)}};}).sort((a,b)=>b.score-a.score).slice(0,8);
   }
   function aegisCampSignals(){
     const out=[];for(const k of opsData.intel.kills||[]){const ships=Number(k.ship_kills)||0,pods=Number(k.pod_kills)||0;if(ships>=6||(ships>=3&&pods>=1)){const id=Number(k.system_id);if(state.byId.has(id))out.push({systemId:id,type:ships>=6?'activity':'camp',shipKills:ships,podKills:pods,npcKills:Number(k.npc_kills)||0,capturedAt:opsData.intelFetchedAt||Date.now(),source:'ESI hourly'});}}return out;
   }
   function aegisFightEvents(){
-    const now=Date.now(),groups=new Map();for(const km of opsData.zkillFeed||[]){const at=Date.parse(km.killmail_time||'');if(!Number.isFinite(at)||now-at>10*60000)continue;const id=Number(km.solar_system_id);if(!id)continue;let g=groups.get(id);if(!g){g={id,kills:[],pilots:new Set(),sides:new Set(),newest:at,oldest:at,isk:0};groups.set(id,g);}g.kills.push(km);g.newest=Math.max(g.newest,at);g.oldest=Math.min(g.oldest,at);g.isk+=Number(km.zkb?.totalValue)||0;const add=p=>{if(p?.character_id)g.pilots.add(Number(p.character_id));const side=Number(p?.alliance_id||p?.corporation_id||p?.faction_id||0);if(side)g.sides.add(side);};add(km.victim);for(const a of km.attackers||[])add(a);}
-    return [...groups.values()].map(g=>({...g,phase:g.kills.length>=8&&g.pilots.size>=20&&g.sides.size>=2?'ACTIVE':g.kills.filter(k=>now-Date.parse(k.killmail_time||'')<=5*60000).length>=3&&g.pilots.size>=12&&g.sides.size>=2?'FORMING':null})).filter(g=>g.phase).sort((a,b)=>b.newest-a.newest);
+    const now=Date.now(),groups=new Map();
+    for(const km of opsData.zkillFeed||[]){const at=Date.parse(km.killmail_time||'');if(!Number.isFinite(at)||now-at>10*60000)continue;const id=Number(km.solar_system_id);if(!id)continue;let g=groups.get(id);if(!g){g={id,kills:[],pilots:new Set(),sides:new Set(),newest:at,oldest:at,isk:0,killsRecent:0,killsPrevious:0};groups.set(id,g);}g.kills.push(km);g.newest=Math.max(g.newest,at);g.oldest=Math.min(g.oldest,at);g.isk+=Number(km.zkb?.totalValue)||0;if(now-at<=5*60000)g.killsRecent++;else g.killsPrevious++;const add=p=>{if(p?.character_id)g.pilots.add(Number(p.character_id));const side=Number(p?.alliance_id||p?.corporation_id||p?.faction_id||0);if(side)g.sides.add(side);};add(km.victim);for(const a of km.attackers||[])add(a);}
+    return [...groups.values()].map(g=>({...g,growth:g.killsRecent-Math.max(0,g.killsPrevious),phase:g.kills.length>=8&&g.pilots.size>=20&&g.sides.size>=2?'ACTIVE':g.killsRecent>=3&&g.pilots.size>=12&&g.sides.size>=2?'FORMING':null})).filter(g=>g.phase).sort((a,b)=>b.killsRecent-a.killsRecent||b.newest-a.newest);
   }
   function aegisGangEvents(){
     const now=Date.now(),groups=new Map();for(const km of opsData.zkillFeed||[]){const at=Date.parse(km.killmail_time||'');if(!Number.isFinite(at)||now-at>30*60000)continue;const id=Number(km.solar_system_id);if(!id)continue;let g=groups.get(id);if(!g){g={id,kills:[],attackers:new Set(),sides:new Set(),newest:at};groups.set(id,g);}g.kills.push(km);g.newest=Math.max(g.newest,at);for(const a of km.attackers||[]){if(a.character_id)g.attackers.add(Number(a.character_id));const side=Number(a.alliance_id||a.corporation_id||a.faction_id||0);if(side)g.sides.add(side);}}
@@ -2093,7 +2115,34 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
   }
   function renderTimeline(){const root=$('aegisTimelineList');if(!root||!window.NBO_OPS)return;root.replaceChildren();const events=window.NBO_OPS.aegisEvents().filter(e=>timelineFilter==='all'||e.type===timelineFilter);if(!events.length){empty(root,'No events in this filter. Data appears when ESI or R2Z2 is refreshed.');return;}for(const e of events.slice(0,16)){const b=document.createElement('button');b.type='button';b.className=`aegis-timeline-card ${e.type}`;b.innerHTML=`<div class="aegis-timeline-time">${new Date(e.at).toISOString().slice(11,19)} UTC · ${age(e.at)}</div><div class="aegis-timeline-title">${e.title} · ${window.NBO?.state?.byId?.get(Number(e.id))?.name||'UNKNOWN'}</div><div class="aegis-timeline-meta">${e.meta}</div>`;b.addEventListener('click',()=>focus(e.id));root.append(b);}}
   function renderAlert(){if(!window.NBO_OPS)return;const fights=window.NBO_OPS.aegisFightEvents(),bar=$('aegisAlertBar'),title=$('aegisAlertTitle'),detail=$('aegisAlertDetail');if(!bar)return;const f=fights[0];bar.onclick=null;bar.classList.remove('is-active','is-forming');if(!f){title.textContent='INTELLIGENCE MONITORING';detail.textContent=window.NBO_OPS.opsData.zkillTimer?'R2Z2 public killmail monitoring active · no qualifying fleet engagement in the last 10 minutes.':'Arm alerts to start the optional public R2Z2 feed.';}else{const name=window.NBO?.state?.byId?.get(f.id)?.name||`SYSTEM ${f.id}`;title.textContent=f.phase==='ACTIVE'?'FLEET FIGHT ACTIVE':'FLEET FIGHT FORMING';detail.textContent=`${name} · ${f.pilots.size} pilots · ${f.kills.length} killmails / 10m · ${f.sides.size} sides · ${age(f.newest)}`;bar.classList.add(f.phase==='ACTIVE'?'is-active':'is-forming');const key=`${f.id}:${f.newest}:${f.phase}`;if(armed&&key!==lastAlertKey&&'Notification'in window&&Notification.permission==='granted'){new Notification(f.phase==='ACTIVE'?'FLEET FIGHT ACTIVE':'FIGHT FORMING',{body:`${name} · ${f.pilots.size} pilots · ${f.kills.length} killmails`});lastAlertKey=key;}bar.onclick=e=>{if(e.target.closest('button'))return;focus(f.id);};}}
-  function render(){renderQueue();renderTimeline();renderAlert();}const alertBar=$('aegisAlertBar');alertBar?.addEventListener('click',e=>{if(e.target.closest('#aegisArmAlerts'))return;if(alertBar.classList.contains('is-active')||alertBar.classList.contains('is-forming'))setAegisMode('fleet');});
+  function renderSelectedBriefing(){
+    const host=document.getElementById('selectedSystemBriefing'),id=window.NBO?.state?.selected;
+    if(!host)return;host.replaceChildren();
+    const state=window.NBO?.state,sys=id?state?.byId?.get(Number(id)):null,ops=window.NBO_OPS;
+    if(!sys){host.hidden=true;return;}host.hidden=false;
+    const ageText=t=>!t?'UNKNOWN':age(t);
+    const add=(label,value,kind='neutral')=>{const row=document.createElement('div');row.className='briefing-row '+kind;const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;row.append(a,b);host.append(row);};
+    const heading=document.createElement('div');heading.className='briefing-title';heading.textContent=sys.name+' / SYSTEM BRIEFING';host.append(heading);
+    const candidates=ops.aegisHuntCandidates(),hunt=candidates.find(x=>x.id===Number(id));
+    const markers=(ops.opsData.markers||[]).filter(m=>Number(m.systemId)===Number(id)&&(!m.expiresAt||m.expiresAt>Date.now()));
+    const camp=ops.aegisCampSignals().find(m=>m.systemId===Number(id));
+    const fight=ops.aegisFightEvents().find(x=>x.id===Number(id));
+    const gang=ops.aegisGangEvents().find(x=>x.id===Number(id));
+    const track=ops.aegisGangTracks().filter(x=>x.systems.has(Number(id))||x.lastSystemId===Number(id));
+    const intelAge=ops.opsData.intelFetchedAt?Date.now()-ops.opsData.intelFetchedAt:Infinity;
+    const fresh=intelAge<=90*60000?'FRESH':intelAge<=3*3600000?'AGING':'STALE / NOT LOADED';
+    add('ESI SNAPSHOT',fresh+' · '+ageText(ops.opsData.intelFetchedAt),intelAge<=90*60000?'good':intelAge<=3*3600000?'warn':'bad');
+    if(hunt){add('HUNT OPPORTUNITY',hunt.score+'/100 · '+hunt.confidence,hunt.confidence==='HIGH'?'good':'warn');add('HUNT EVIDENCE',hunt.npc.toLocaleString()+' NPC · '+hunt.ships+' ship · '+hunt.pods+' pod kills · '+hunt.traffic.toLocaleString()+' jumps');add('SCORE CONTRIBUTION','NPC '+hunt.scoreBreakdown.npc+' · combat '+hunt.scoreBreakdown.targets+' · traffic '+hunt.scoreBreakdown.traffic+' · repeat '+hunt.scoreBreakdown.repeat+' · range '+hunt.scoreBreakdown.range);}
+    else add('HUNT OPPORTUNITY','No ranked candidate in current sample');
+    if(camp)add('CAMP / ACTIVITY','SUSPECTED · '+camp.shipKills+' ship / '+camp.podKills+' pod kills · ESI hourly','warn');
+    for(const m of markers)add('LOCAL MARKER',String(m.type).toUpperCase()+' · '+(m.source||'LOCAL')+' · '+(m.expiresAt?'expires '+ageText(m.expiresAt):'no expiry'),'warn');
+    if(fight)add('FLEET ENGAGEMENT',fight.phase+' · '+fight.pilots.size+' pilots · '+fight.kills.length+' killmails · '+fight.sides.size+' sides · '+fight.killsRecent+'/5m recent', 'bad');
+    if(gang)add('SMALL GANG CLUSTER',gang.attackers.size+' attackers · '+gang.kills.length+' killmails · '+ageText(gang.newest),'warn');
+    if(track.length)add('GANG TRAIL',track.map(g=>g.systems.size+' systems · '+g.kills.length+' killmails · last '+ageText(g.newest)).join(' / '),'warn');
+    if(!camp&&!markers.length&&!fight&&!gang&&!track.length)add('THREAT PICTURE','No qualifying camp, gang or fleet evidence in current feeds');
+    const caveat=document.createElement('p');caveat.className='briefing-caveat';caveat.textContent='ESI activity is hourly and system-wide. Killmail clusters indicate recent losses, not live hostile presence. Gang trails are inferred from organisation-associated killmails.';host.append(caveat);
+  }
+  function render(){renderQueue();renderTimeline();renderAlert();renderSelectedBriefing();}const alertBar=$('aegisAlertBar');alertBar?.addEventListener('click',e=>{if(e.target.closest('#aegisArmAlerts'))return;if(alertBar.classList.contains('is-active')||alertBar.classList.contains('is-forming'))setAegisMode('fleet');});
   document.querySelectorAll('[data-aegis-queue]').forEach(b=>b.addEventListener('click',()=>{queueTab=b.dataset.aegisQueue;document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x===b));renderQueue();}));
   document.querySelectorAll('[data-aegis-filter]').forEach(b=>b.addEventListener('click',()=>{timelineFilter=b.dataset.aegisFilter;document.querySelectorAll('[data-aegis-filter]').forEach(x=>x.classList.toggle('active',x===b));renderTimeline();}));
   function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet','aegis-mode-intel');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.expandOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else if(mode==='intel'){window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('intel');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));
@@ -2112,7 +2161,7 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
     commandNav.addEventListener('click',e=>{if(suppressNavClick){e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
     commandNav.addEventListener('keydown',e=>{if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;const b=e.target.closest('[data-aegis-nav]');if(!b)return;e.preventDefault();const all=navButtons(),i=all.indexOf(b),next=all[i+(e.key==='ArrowRight'?1:-1)];if(!next)return;if(e.key==='ArrowRight')commandNav.insertBefore(next,b);else commandNav.insertBefore(b,next);saveNavOrder();b.focus();});
   }
-const inspector=document.querySelector('.dock-system-inspector'),layout=$('mapLayout');if(inspector&&layout){layout.append(inspector);const close=document.createElement('button');close.type='button';close.className='inspector-close';close.textContent='×';close.setAttribute('aria-label','Close selected system details');inspector.querySelector('.panel-heading')?.append(close);close.addEventListener('click',()=>document.body.classList.remove('selected-inspector-open'));}setAegisMode('hunt');
+const inspector=document.querySelector('.dock-system-inspector'),layout=$('mapLayout');if(inspector&&!document.getElementById('selectedSystemBriefing')){const brief=document.createElement('div');brief.id='selectedSystemBriefing';brief.hidden=true;inspector.append(brief);}if(inspector&&layout){layout.append(inspector);const close=document.createElement('button');close.type='button';close.className='inspector-close';close.textContent='×';close.setAttribute('aria-label','Close selected system details');inspector.querySelector('.panel-heading')?.append(close);close.addEventListener('click',()=>document.body.classList.remove('selected-inspector-open'));}setAegisMode('hunt');
   $('aegisArmAlerts')?.addEventListener('click',async()=>{if(window.NBO_OPS&&!window.NBO_OPS.opsData.zkillTimer)await window.NBO_OPS.startZkillFeed();if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();armed=true;const desktop=('Notification'in window&&Notification.permission==='granted');$('aegisAlertState').textContent=window.NBO_OPS?.opsData.zkillTimer?(desktop?'FEED LIVE · DESKTOP ARMED':'FEED LIVE · IN-APP ONLY'):'FEED UNAVAILABLE';$('aegisArmAlerts').textContent='ALERTS ARMED';render();});
   const oldRefresh=window.NBO_OPS?.refreshIntel;if(oldRefresh)window.NBO_OPS.refreshIntel=async(...args)=>{const r=await oldRefresh(...args);render();return r;};
   const oldPulse=window.NBO_OPS?.renderPulse;if(oldPulse)window.NBO_OPS.renderPulse=(...args)=>{const r=oldPulse(...args);render();return r;};
