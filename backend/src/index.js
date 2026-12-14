@@ -3,7 +3,7 @@ const USER_AGENT = "NORTH-BLACK-OPS/1.5 (+https://github.com/pritch1/North-Black
 const CORS_ORIGIN = "https://pritch1.github.io";
 function cors(request) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = origin === CORS_ORIGIN || /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
+  const allowed = origin === CORS_ORIGIN || origin === "http://localhost" || origin.startsWith("http://localhost:") || origin === "http://127.0.0.1" || origin.startsWith("http://127.0.0.1:");
   return {"Access-Control-Allow-Origin":allowed?origin:CORS_ORIGIN,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};
 }
 function json(data,status=200,headers={}) {return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...headers}});}
@@ -46,7 +46,7 @@ async function buildIntelligence(db){
   camps.sort((a,b)=>b.lastSeen-a.lastSeen);fights.sort((a,b)=>b.recent5-a.recent5||b.lastSeen-a.lastSeen);gangs.sort((a,b)=>b.lastSeen-a.lastSeen);
   return {generatedAt:Date.now(),windowMinutes:60,camps,fights,gangs,limitations:["Killmails are public submissions and incomplete.","A system-level cluster does not identify a gate or prove a camp.","Organisation association is inferred from attackers on public killmails.","A lack of killmails is not evidence of safety."]};
 }
-async function authorized(request,env){const token=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");return !!env.INTEL_REPORT_TOKEN&&token===env.INTEL_REPORT_TOKEN;}
+async async function authorized(request,env){const auth=request.headers.get("Authorization")||"";const token=auth.toLowerCase().startsWith("bearer ")?auth.slice(7):"";return !!env.INTEL_REPORT_TOKEN&&token===env.INTEL_REPORT_TOKEN;}
 async function reportsApi(request,env){
   if(!await authorized(request,env))return {error:"unauthorised"};
   if(request.method==="GET"){const rows=await env.DB.prepare("SELECT id,type,system_id,system_name,source,confidence,notes,created_at,expires_at FROM intel_reports WHERE expires_at>? ORDER BY created_at DESC LIMIT 100").bind(Date.now()).all();return {reports:(rows.results||[]).map(r=>({id:r.id,type:r.type,systemId:r.system_id,systemName:r.system_name,source:r.source,confidence:r.confidence,notes:r.notes,createdAt:r.created_at,expiresAt:r.expires_at}))};}
