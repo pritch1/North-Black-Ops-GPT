@@ -4,6 +4,10 @@
 
 The repository root `index.html` is now the AEGIS production application. AEGIS is the permanent design direction: map-first command cockpit, tactical graphite surfaces, lime hunting signals, amber camp warnings, violet gang tracking and red fleet-fight alerts.
 
+### Data reliability
+
+- **90-day archive recovery:** daily zKillboard archive indexes are processed incrementally alongside the live feed, with ESI hash resolution, deduplication, retries and visible progress in AEGIS source health.
+
 ### Command interface
 
 - **Map command:** the existing CCP SDE-backed New Eden map, system search, projection controls and true-space jump-range planning remain in place.
