@@ -643,6 +643,67 @@ body.aegis-mode-intel .ops-dock-title strong:after{content:" / INTELLIGENCE";col
  body.aegis-mode-intel .ops-dock{height:min(64dvh,560px)}
 }
 
+
+/* AEGIS 1.7 — six-point usability pass */
+.map-layout{position:relative;min-height:0;overflow:hidden}
+body.aegis-mode-hunt .ops-dock{display:flex!important;position:relative;inset:auto;width:min(390px,34vw);height:auto;max-height:none;transform:none!important;margin:0;border-left:1px solid #29435c;border-radius:0;background:#0b1725f5}
+body.aegis-mode-hunt .ops-dock-head{display:none}
+body.aegis-mode-hunt .ops-dock-content{display:flex;flex:1;min-height:0;overflow:hidden}
+body.aegis-mode-hunt .ops-dock .aegis-queue{display:flex!important;flex:1;min-height:0;overflow:hidden}
+body.aegis-mode-hunt .ops-dock .aegis-queue-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+body.aegis-mode-hunt .ops-dock .aegis-queue-foot{display:none}
+body.aegis-mode-hunt .ops-dock .dock-system-inspector,
+body.aegis-mode-hunt .ops-dock .ops-main-tabs,
+body.aegis-mode-hunt .ops-dock .ops-dock-scroll{display:none!important}
+body.aegis-mode-hunt .ops-dock .aegis-queue-head{display:flex;align-items:center;justify-content:space-between}
+body.aegis-mode-fleet .ops-dock .aegis-queue{display:none!important}
+body.aegis-mode-blops .ops-dock .ops-dock-content,
+body.aegis-mode-track .ops-dock .ops-dock-content,
+body.aegis-mode-fleet .ops-dock .ops-dock-content,
+body.aegis-mode-intel .ops-dock .ops-dock-content{overflow:hidden!important}
+body.aegis-mode-blops .ops-dock .ops-dock-scroll,
+body.aegis-mode-track .ops-dock .ops-dock-scroll,
+body.aegis-mode-fleet .ops-dock .ops-dock-scroll,
+body.aegis-mode-intel .ops-dock .ops-dock-scroll{flex:1;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#385775 transparent}
+body.aegis-mode-blops .ops-dock .ops-dock-scroll .ops-main-pane,
+body.aegis-mode-track .ops-dock .ops-dock-scroll .ops-main-pane,
+body.aegis-mode-fleet .ops-dock .ops-dock-scroll .ops-main-pane{padding-bottom:16px}
+.aegis-queue-list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#385775 transparent}
+.dock-system-inspector{position:absolute!important;z-index:18;top:12px;right:calc(min(390px,34vw) + 14px);width:min(300px,calc(100% - 32px));max-height:min(66dvh,560px);overflow:auto;padding:12px;background:#0b1928f5;border:1px solid #42617d;border-radius:7px;box-shadow:0 18px 48px #000a;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-5px);transition:opacity .16s ease,transform .16s ease,visibility .16s}
+body.selected-inspector-open .dock-system-inspector{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+.dock-system-inspector .panel-heading{display:flex;align-items:center;justify-content:space-between;padding-right:2px}
+.inspector-close{margin-left:auto;width:27px;height:27px;border:1px solid #385773;border-radius:4px;background:#14283c;color:#d9eaff;font-size:18px;cursor:pointer}
+.dock-system-inspector .system-details{grid-template-columns:1fr 1fr}
+.dock-system-inspector .panel-footnote{display:none}
+.aegis-alert-bar{cursor:default;transition:border-color .15s,background .15s,box-shadow .15s}
+.aegis-alert-bar.is-active,.aegis-alert-bar.is-forming{cursor:pointer}
+.aegis-alert-bar.is-active{border-color:#ff727f;box-shadow:inset 0 0 24px #ff727f12,0 0 18px #ff727f16}
+.aegis-alert-bar.is-forming{border-color:#f2b96b;box-shadow:inset 0 0 20px #f2b96b0d}
+.aegis-alert-bar.is-active #aegisAlertTitle{color:#ff929b}
+.aegis-alert-bar.is-forming #aegisAlertTitle{color:#f5c47d}
+body.aegis-mode-fleet .aegis-alert-bar.is-active{border-color:#ff929b;box-shadow:0 0 0 1px #ff727f33,0 0 20px #ff727f22}
+body.aegis-mode-fleet .aegis-nav [data-aegis-nav=fleet]{color:#ffb2b8}
+.aegis-timeline{overflow:hidden}
+.aegis-timeline.is-expanded{height:min(36dvh,300px);max-height:300px}
+.aegis-timeline.is-expanded .aegis-timeline-list{overflow-y:auto;overscroll-behavior:contain}
+body.timeline-open .ops-dock{display:none!important}
+@media(max-width:760px){
+ .map-layout{overflow:hidden}
+ body.aegis-mode-hunt .ops-dock{position:absolute;z-index:10;left:8px;right:8px;top:auto;bottom:47px;width:auto;height:min(37dvh,330px);max-height:330px;border:1px solid #36516b;border-radius:7px;box-shadow:0 12px 36px #0009}
+ body.aegis-mode-hunt .ops-dock .aegis-queue{padding:8px}
+ body.aegis-mode-hunt .ops-dock .aegis-queue-head{padding-bottom:6px}
+ body.aegis-mode-hunt .ops-dock .aegis-queue-tabs button{min-height:29px}
+ .dock-system-inspector{top:8px!important;left:8px!important;right:8px!important;width:auto!important;max-height:min(48dvh,390px)!important}
+ .dock-system-inspector .system-details{grid-template-columns:1fr 1fr}
+ body.aegis-mode-blops .ops-dock,body.aegis-mode-track .ops-dock,body.aegis-mode-fleet .ops-dock,body.aegis-mode-intel .ops-dock{top:auto;left:7px;right:7px;bottom:47px;width:auto;height:min(56dvh,500px);max-height:56dvh}
+ body.timeline-open .ops-dock{display:none!important}
+ .aegis-alert-bar{min-height:34px}
+ .aegis-alert-copy strong{font-size:8px}
+ .intel-float{top:52px}
+ .aegis-timeline{bottom:7px;height:34px}
+ .aegis-timeline.is-expanded{height:min(34dvh,250px)}
+}
+
 </style>
 </head>
 <body>
@@ -2009,15 +2070,15 @@ $('pinSelected').addEventListener('click',()=>{if(state.selected)togglePin(state
   }
   function renderTimeline(){const root=$('aegisTimelineList');if(!root||!window.NBO_OPS)return;root.replaceChildren();const events=window.NBO_OPS.aegisEvents().filter(e=>timelineFilter==='all'||e.type===timelineFilter);if(!events.length){empty(root,'No events in this filter. Data appears when ESI or R2Z2 is refreshed.');return;}for(const e of events.slice(0,16)){const b=document.createElement('button');b.type='button';b.className=`aegis-timeline-card ${e.type}`;b.innerHTML=`<div class="aegis-timeline-time">${new Date(e.at).toISOString().slice(11,19)} UTC · ${age(e.at)}</div><div class="aegis-timeline-title">${e.title} · ${window.NBO?.state?.byId?.get(Number(e.id))?.name||'UNKNOWN'}</div><div class="aegis-timeline-meta">${e.meta}</div>`;b.addEventListener('click',()=>focus(e.id));root.append(b);}}
   function renderAlert(){if(!window.NBO_OPS)return;const fights=window.NBO_OPS.aegisFightEvents(),bar=$('aegisAlertBar'),title=$('aegisAlertTitle'),detail=$('aegisAlertDetail');if(!bar)return;const f=fights[0];bar.onclick=null;bar.classList.remove('is-active','is-forming');if(!f){title.textContent='INTELLIGENCE MONITORING';detail.textContent=window.NBO_OPS.opsData.zkillTimer?'R2Z2 public killmail monitoring active · no qualifying fleet engagement in the last 10 minutes.':'Arm alerts to start the optional public R2Z2 feed.';}else{const name=window.NBO?.state?.byId?.get(f.id)?.name||`SYSTEM ${f.id}`;title.textContent=f.phase==='ACTIVE'?'FLEET FIGHT ACTIVE':'FLEET FIGHT FORMING';detail.textContent=`${name} · ${f.pilots.size} pilots · ${f.kills.length} killmails / 10m · ${f.sides.size} sides · ${age(f.newest)}`;bar.classList.add(f.phase==='ACTIVE'?'is-active':'is-forming');const key=`${f.id}:${f.newest}:${f.phase}`;if(armed&&key!==lastAlertKey&&'Notification'in window&&Notification.permission==='granted'){new Notification(f.phase==='ACTIVE'?'FLEET FIGHT ACTIVE':'FIGHT FORMING',{body:`${name} · ${f.pilots.size} pilots · ${f.kills.length} killmails`});lastAlertKey=key;}bar.onclick=e=>{if(e.target.closest('button'))return;focus(f.id);};}}
-  function render(){renderQueue();renderTimeline();renderAlert();}
+  function render(){renderQueue();renderTimeline();renderAlert();}const alertBar=$('aegisAlertBar');alertBar?.addEventListener('click',e=>{if(e.target.closest('#aegisArmAlerts'))return;if(alertBar.classList.contains('is-active')||alertBar.classList.contains('is-forming'))setAegisMode('fleet');});
   document.querySelectorAll('[data-aegis-queue]').forEach(b=>b.addEventListener('click',()=>{queueTab=b.dataset.aegisQueue;document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x===b));renderQueue();}));
   document.querySelectorAll('[data-aegis-filter]').forEach(b=>b.addEventListener('click',()=>{timelineFilter=b.dataset.aegisFilter;document.querySelectorAll('[data-aegis-filter]').forEach(x=>x.classList.toggle('active',x===b));renderTimeline();}));
-  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet','aegis-mode-intel');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.collapseOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else if(mode==='intel'){window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('intel');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));setAegisMode('hunt');
+  function setAegisMode(mode){const timeline=document.querySelector('.aegis-timeline');if(timeline?.classList.contains('is-expanded')){timeline.classList.remove('is-expanded');document.body.classList.remove('timeline-open');$('aegisTimelineToggle').textContent='EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded','false');}document.body.classList.remove('aegis-mode-hunt','aegis-mode-blops','aegis-mode-track','aegis-mode-fleet','aegis-mode-intel');document.body.classList.add('aegis-mode-'+mode);document.querySelectorAll('[data-aegis-nav]').forEach(x=>{const active=x.dataset.aegisNav===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});document.body.classList.remove('controls-open');$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');if(mode==='hunt'){queueTab='opportunities';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='opportunities'));renderQueue();window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.expandOpsDock();}else if(mode==='fleet'){queueTab='events';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='events'));window.NBO_OPS?.setMainTab('pulse');window.NBO_OPS?.expandOpsDock();render();}else if(mode==='track'){window.NBO_OPS?.setMainTab('hunters');window.NBO_OPS?.expandOpsDock();}else if(mode==='intel'){window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('intel');window.NBO_OPS?.expandOpsDock();}else{window.NBO_OPS?.setMainTab('blops');window.NBO_OPS?.setSubTab('route');window.NBO_OPS?.expandOpsDock();}}document.querySelectorAll('[data-aegis-nav]').forEach(b=>b.addEventListener('click',()=>setAegisMode(b.dataset.aegisNav)));const inspector=document.querySelector('.dock-system-inspector'),layout=$('mapLayout');if(inspector&&layout){layout.append(inspector);const close=document.createElement('button');close.type='button';close.className='inspector-close';close.textContent='×';close.setAttribute('aria-label','Close selected system details');inspector.querySelector('.panel-heading')?.append(close);close.addEventListener('click',()=>document.body.classList.remove('selected-inspector-open'));}setAegisMode('hunt');
   $('aegisArmAlerts')?.addEventListener('click',async()=>{if(window.NBO_OPS&&!window.NBO_OPS.opsData.zkillTimer)await window.NBO_OPS.startZkillFeed();if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();armed=true;const desktop=('Notification'in window&&Notification.permission==='granted');$('aegisAlertState').textContent=window.NBO_OPS?.opsData.zkillTimer?(desktop?'FEED LIVE · DESKTOP ARMED':'FEED LIVE · IN-APP ONLY'):'FEED UNAVAILABLE';$('aegisArmAlerts').textContent='ALERTS ARMED';render();});
   const oldRefresh=window.NBO_OPS?.refreshIntel;if(oldRefresh)window.NBO_OPS.refreshIntel=async(...args)=>{const r=await oldRefresh(...args);render();return r;};
   const oldPulse=window.NBO_OPS?.renderPulse;if(oldPulse)window.NBO_OPS.renderPulse=(...args)=>{const r=oldPulse(...args);render();return r;};
   const oldZ=window.NBO_OPS?.startZkillFeed;if(oldZ)window.NBO_OPS.startZkillFeed=async(...args)=>{const r=await oldZ(...args);render();return r;};
-  const oldSelect=window.NBO_OPS?.onSystemSelected;if(oldSelect)window.NBO_OPS.onSystemSelected=(...args)=>{const r=oldSelect(...args);queueTab='selected';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='selected'));render();return r;};
+  const oldSelect=window.NBO_OPS?.onSystemSelected;if(oldSelect)window.NBO_OPS.onSystemSelected=(...args)=>{const r=oldSelect(...args);queueTab='selected';document.querySelectorAll('[data-aegis-queue]').forEach(x=>x.classList.toggle('active',x.dataset.aegisQueue==='selected'));document.body.classList.add('selected-inspector-open');render();return r;};
   $('mapSettingsToggle')?.addEventListener('click',()=>{document.body.classList.toggle('controls-open');if(!document.body.classList.contains('controls-open'))return;window.NBO_OPS?.collapseOpsDock();});$('intelFloatToggle')?.addEventListener('click',()=>{const menu=$('intelFloatMenu'),open=menu.hasAttribute('hidden');menu.toggleAttribute('hidden',!open);$('intelFloatToggle').setAttribute('aria-expanded',String(open));});document.querySelectorAll('[data-intel-shortcut]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.intelShortcut;if(k==='history'){const t=document.querySelector('.aegis-timeline');if(!t.classList.contains('is-expanded'))$('aegisTimelineToggle').click();}else if(k==='camps'){setAegisMode('intel');}else setAegisMode(k);$('intelFloatMenu').setAttribute('hidden','');$('intelFloatToggle').setAttribute('aria-expanded','false');}));document.addEventListener('click',e=>{if(!$('intelFloat')?.contains(e.target)){$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('intelFloatMenu')?.setAttribute('hidden','');$('intelFloatToggle')?.setAttribute('aria-expanded','false');}}); $('aegisTimelineToggle')?.addEventListener('click',()=>{const t=document.querySelector('.aegis-timeline'),expanded=t.classList.toggle('is-expanded');document.body.classList.toggle('timeline-open',expanded);if(expanded){document.body.classList.remove('controls-open');window.NBO_OPS?.collapseOpsDock();}else if(!document.body.classList.contains('aegis-mode-hunt')){window.NBO_OPS?.expandOpsDock();} $('aegisTimelineToggle').textContent=expanded?'COLLAPSE HISTORY':'EXPAND HISTORY';$('aegisTimelineToggle').setAttribute('aria-expanded',String(expanded));});
   render();window.addEventListener('load',render);setInterval(render,5000);if(window.NBO_OPS&&!window.NBO_OPS.opsData.intelFetchedAt)setTimeout(()=>window.NBO_OPS.samplePulse(),1200);
 })();
