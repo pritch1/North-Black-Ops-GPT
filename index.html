@@ -2468,6 +2468,46 @@ async function loadPilotProfile(){
  }catch(e){out.textContent='Could not load public pilot history: '+e.message+'. zKillboard may be rate-limiting or unavailable.';}
 }
 $('loadPilotProfile')?.addEventListener('click',loadPilotProfile);
+
+async function searchCounterShips(){
+ const input=$('counterShipSearch'),host=$('counterShipSuggestions'),q=input.value.trim();if(q.length<2){host.hidden=true;return;}
+ host.hidden=false;host.textContent='Searching ship types…';
+ try{const r=await fetch('https://esi.evetech.net/latest/search/?categories=inventory_type&search='+encodeURIComponent(q)+'&strict=false&datasource=tranquility');if(!r.ok)throw new Error('ESI search HTTP '+r.status);const data=await r.json(),ids=(data.inventory_type||[]).slice(0,30),items=[];
+  for(const id of ids){try{const t=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility').then(x=>x.json());const g=await fetch('https://esi.evetech.net/latest/universe/groups/'+t.group_id+'/?datasource=tranquility').then(x=>x.json());if(g.category_id===6)items.push({id:Number(id),name:t.name});}catch(_){}if(items.length>=10)break;}
+  host.replaceChildren();for(const item of items){const b=document.createElement('button');b.type='button';b.className='system-suggestion';b.textContent=item.name;b.addEventListener('click',()=>{counterHull=item;$('counterShipSearch').value=item.name;host.hidden=true;});host.append(b);}if(!items.length)host.textContent='NO SHIP HULL MATCHES';
+ }catch(e){host.textContent='Ship search unavailable: '+e.message;}
+}
+let counterSearchTimer=null;
+$('counterShipSearch')?.addEventListener('input',()=>{clearTimeout(counterSearchTimer);counterSearchTimer=setTimeout(searchCounterShips,350);});
+async function typeDetails(id){const r=await fetch('https://esi.evetech.net/latest/universe/types/'+id+'/?datasource=tranquility');if(!r.ok)throw new Error('ESI ship dogma HTTP '+r.status);return r.json();}
+function dogmaBrief(type){const attrs=type.dogma_attributes||[],get=id=>attrs.find(x=>Number(x.attribute_id)===id)?.value;const fields=[[37,'Max velocity','m/s'],[263,'Shield HP',''],[265,'Armour HP',''],[9,'Structure HP',''],[552,'Signature radius','m'],[283,'Drone capacity','m³']];return fields.map(([id,label,unit])=>{const v=get(id);return v===undefined?null:label+': '+Number(v).toFixed(1)+' '+unit;}).filter(Boolean);}
+async function buildCounterFit(){
+ const out=$('counterFitResult');out.hidden=false;
+ if(!pilot||!loadedPilotId||!activeTargetHullId){out.textContent='Load a pilot profile and select a solo-loss ship first.';return;}
+ if(!counterHull){out.textContent='Search for and select a counter ship hull first.';return;}
+ out.textContent='Comparing public solo matchup records and reading hull dogma…';
+ try{
+  const [targetResp,counterResp,targetType,counterType]=await Promise.all([
+   fetch('https://zkillboard.com/api/losses/solo/shipTypeID/'+activeTargetHullId+'/',{headers:{Accept:'application/json'}}),
+   fetch('https://zkillboard.com/api/losses/solo/shipTypeID/'+counterHull.id+'/',{headers:{Accept:'application/json'}}),
+   typeDetails(activeTargetHullId),typeDetails(counterHull.id)
+  ]);
+  if(!targetResp.ok||!counterResp.ok)throw new Error('zKillboard matchup query unavailable');
+  const [targetData,counterData]=await Promise.all([targetResp.json(),counterResp.json()]);
+  const targetSolo=(Array.isArray(targetData)?targetData:[]).filter(k=>k.zkb?.solo&&Number(k.victim?.ship_type_id)===activeTargetHullId);
+  const counterSolo=(Array.isArray(counterData)?counterData:[]).filter(k=>k.zkb?.solo&&Number(k.victim?.ship_type_id)===Number(counterHull.id));
+  const wins=targetSolo.filter(k=>(k.attackers||[]).some(a=>Number(a.ship_type_id)===Number(counterHull.id))).length;
+  const losses=counterSolo.filter(k=>(k.attackers||[]).some(a=>Number(a.ship_type_id)===activeTargetHullId)).length;
+  const total=wins+losses,winPct=total?Math.round(wins/total*100):null;
+  const targetName=await typeName(activeTargetHullId),counterName=counterHull.name;
+  const tStats=dogmaBrief(targetType),cStats=dogmaBrief(counterType);
+  const targetBonus=String(targetType.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,600);
+  const counterBonus=String(counterType.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,600);
+  out.textContent='COUNTER HULL: '+counterName+' vs '+targetName+'\nOBSERVED SOLO MATCHUPS: '+wins+' kills by '+counterName+' against '+targetName+' / '+losses+' reciprocal losses.\nMODELLED WIN SHARE: '+(winPct===null?'NOT ENOUGH MATCHUPS':winPct+'%')+' ('+total+' matched solo killmails).\n\nThis is an observed global solo-killmail share, not a guaranteed duel probability and not specific to this pilot. API returns up to 200 recent records per query; small samples are highly uncertain.\n\nTARGET HULL DOGMA\n'+(tStats.join(' · ')||'Core attributes unavailable')+'\n'+(targetBonus||'No hull description/bonus text returned.')+'\n\nCOUNTER HULL DOGMA\n'+(cStats.join(' · ')||'Core attributes unavailable')+'\n'+(counterBonus||'No hull description/bonus text returned.')+'\n\nFITTING POLICY\nT2 modules form the baseline. Faction upgrades are restricted to tank and electronic warfare. Deadspace, Officer and storyline modules are excluded. Specific module choices still require full slot, fitting-resource, damage-profile and stacking-penalty simulation; this panel does not yet claim a validated EFT-quality fit.';
+ }catch(e){out.textContent='Counter-fit comparison failed: '+e.message+'. Try again later; zKillboard and ESI may rate-limit public requests.';}
+}
+$('buildCounterFit')?.addEventListener('click',buildCounterFit);
+
 let pilotFilterTimer=null;$('pilotShipFilter')?.addEventListener('input',()=>{clearTimeout(pilotFilterTimer);pilotFilterTimer=setTimeout(()=>{if(pilot&&loadedPilotId===pilot.id)loadPilotProfile();},350);});
 const logo=document.querySelector('.northerners-logo');logo?.addEventListener('error',()=>{logo.style.display='none';const f=document.querySelector('.brand-fallback');if(f)f.style.display='grid';});
 })();
