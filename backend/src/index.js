@@ -33,6 +33,7 @@ async function collectEsi(env){
   const batch=kills.map(k=>stmt.bind(Number(k.system_id),sampledAt,Number(k.npc_kills)||0,Number(k.ship_kills)||0,Number(k.pod_kills)||0,jumpMap.get(Number(k.system_id))||0,sovMap.get(Number(k.system_id))||null));for(let i=0;i<batch.length;i+=500)await env.DB.batch(batch.slice(i,i+500));
   await env.DB.prepare("DELETE FROM esi_snapshots WHERE sampled_at < ?").bind(sampledAt-90*86400000).run();
   await env.DB.prepare("DELETE FROM killmails WHERE ingested_at < ?").bind(sampledAt-90*86400000).run();
+  await env.DB.prepare("DELETE FROM intel_reports WHERE expires_at < ?").bind(sampledAt-7*86400000).run();
   await stateSet(env.DB,"esi_last_sample",sampledAt);if(status)await stateSet(env.DB,"eve_server_status",JSON.stringify({sampledAt,status}));return {sampledAt,systems:kills.length};
 }
 function primaryOrg(attackers){const m=new Map();for(const a of attackers){const id=Number(a.alliance_id||a.corporation_id||0);if(id)m.set(id,(m.get(id)||0)+1);}return [...m.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;}
